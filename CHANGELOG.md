@@ -2,6 +2,11 @@
 
 All notable changes to DepensesMaison are documented in this file.
 
+## [2026.08.003] — 2026-08-31
+
+### Added
+- Inline editing (rename, color, icon) for members, accounts and categories in settings
+
 ## [2026.08.002] — 2026-08-31
 
 ### Added

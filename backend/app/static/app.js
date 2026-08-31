@@ -310,13 +310,36 @@ function renderSettings() {
   const mList = $("#member-list");
   mList.innerHTML = state.members.length
     ? state.members.map((m) => `
-      <li><span><span class="dot" style="background:${m.color}"></span>${escapeHtml(m.name)}</span>
-      <button class="danger" data-mdel="${m.id}">✕</button></li>`).join("")
+      <li data-mid="${m.id}"><span><span class="dot" style="background:${m.color}"></span>${escapeHtml(m.name)}</span>
+      <span class="row-actions"><button class="small" data-medit="${m.id}" title="Modifier">✏️</button>
+      <button class="danger" data-mdel="${m.id}">✕</button></span></li>`).join("")
     : '<li class="muted">Aucun membre.</li>';
   mList.querySelectorAll("[data-mdel]").forEach((b) => b.addEventListener("click", async () => {
     if (!confirm("Supprimer ce membre ?")) return;
     await api("/members/" + b.dataset.mdel, { method: "DELETE" });
     await loadAll();
+  }));
+  mList.querySelectorAll("[data-medit]").forEach((b) => b.addEventListener("click", () => {
+    const m = state.members.find((x) => x.id === parseInt(b.dataset.medit));
+    const li = b.closest("li");
+    li.innerHTML = `
+      <form class="inline-form" data-edit-member="${m.id}" style="flex:1;margin:0">
+        <input type="text" value="${escapeHtml(m.name)}" style="flex:1" required>
+        <input type="color" value="${m.color}">
+        <button type="submit" class="primary">OK</button>
+        <button type="button" class="small" data-cancel>Annuler</button>
+      </form>`;
+    li.querySelector("[data-cancel]").addEventListener("click", renderSettings);
+    li.querySelector("form").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const [name, color] = ev.target.querySelectorAll("input");
+      try {
+        await api(`/members/${m.id}`, { method: "PUT", body: JSON.stringify({
+          name: name.value.trim(), color: color.value,
+        })});
+        await loadAll();
+      } catch (err) { alert("Erreur : " + err.message); }
+    });
   }));
 
   // Comptes (owner select)
@@ -327,8 +350,9 @@ function renderSettings() {
   aList.innerHTML = state.accounts.length
     ? state.accounts.map((a) => {
         const owner = state.members.find((m) => m.id === a.owner_id);
-        return `<li><span>🏦 ${escapeHtml(a.name)} <span class="badge">${a.type === "perso" && owner ? "perso " + escapeHtml(owner.name) : "joint"}</span></span>
-        <button class="danger" data-adel="${a.id}">✕</button></li>`;
+        return `<li data-aid="${a.id}"><span>🏦 ${escapeHtml(a.name)} <span class="badge">${a.type === "perso" && owner ? "perso " + escapeHtml(owner.name) : "joint"}</span></span>
+        <span class="row-actions"><button class="small" data-aedit="${a.id}" title="Modifier">✏️</button>
+        <button class="danger" data-adel="${a.id}">✕</button></span></li>`;
       }).join("")
     : '<li class="muted">Aucun compte.</li>';
   aList.querySelectorAll("[data-adel]").forEach((b) => b.addEventListener("click", async () => {
@@ -336,18 +360,68 @@ function renderSettings() {
     await api("/accounts/" + b.dataset.adel, { method: "DELETE" });
     await loadAll();
   }));
+  aList.querySelectorAll("[data-aedit]").forEach((b) => b.addEventListener("click", () => {
+    const a = state.accounts.find((x) => x.id === parseInt(b.dataset.aedit));
+    const li = b.closest("li");
+    li.innerHTML = `
+      <form class="inline-form" data-edit-account="${a.id}" style="flex:1;margin:0">
+        <input type="text" value="${escapeHtml(a.name)}" style="flex:1" required>
+        <select data-owner>${state.members.map((m) =>
+          `<option value="${m.id}" ${a.owner_id === m.id ? "selected" : ""}>${escapeHtml(m.name)}</option>`).join("")}
+          <option value="" ${!a.owner_id ? "selected" : ""}>— joint —</option></select>
+        <button type="submit" class="primary">OK</button>
+        <button type="button" class="small" data-cancel>Annuler</button>
+      </form>`;
+    li.querySelector("[data-cancel]").addEventListener("click", renderSettings);
+    li.querySelector("form").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const [name, ownerSel] = ev.target.querySelectorAll("input,select");
+      try {
+        await api(`/accounts/${a.id}`, { method: "PUT", body: JSON.stringify({
+          name: name.value.trim(),
+          owner_id: ownerSel.value ? parseInt(ownerSel.value) : null,
+          type: ownerSel.value ? "perso" : "joint",
+        })});
+        await loadAll();
+      } catch (err) { alert("Erreur : " + err.message); }
+    });
+  }));
 
   // Catégories
   const cList = $("#category-list");
   cList.innerHTML = state.categories.length
     ? state.categories.map((c) => `
-      <li><span><span class="icon">${c.icon}</span>${escapeHtml(c.name)}</span>
-      <button class="danger" data-cdel="${c.id}">✕</button></li>`).join("")
+      <li data-cid="${c.id}"><span><span class="icon">${c.icon}</span>${escapeHtml(c.name)}</span>
+      <span class="row-actions"><button class="small" data-cedit="${c.id}" title="Modifier">✏️</button>
+      <button class="danger" data-cdel="${c.id}">✕</button></span></li>`).join("")
     : '<li class="muted">Aucune catégorie.</li>';
   cList.querySelectorAll("[data-cdel]").forEach((b) => b.addEventListener("click", async () => {
     if (!confirm("Supprimer cette catégorie ?")) return;
     await api("/categories/" + b.dataset.cdel, { method: "DELETE" });
     await loadAll();
+  }));
+  cList.querySelectorAll("[data-cedit]").forEach((b) => b.addEventListener("click", () => {
+    const c = state.categories.find((x) => x.id === parseInt(b.dataset.cedit));
+    const li = b.closest("li");
+    li.innerHTML = `
+      <form class="inline-form" data-edit-category="${c.id}" style="flex:1;margin:0">
+        <input type="text" value="${escapeHtml(c.name)}" style="flex:1" required>
+        <input type="text" value="${escapeHtml(c.icon)}" maxlength="4" style="width:60px">
+        <input type="color" value="${c.color}">
+        <button type="submit" class="primary">OK</button>
+        <button type="button" class="small" data-cancel>Annuler</button>
+      </form>`;
+    li.querySelector("[data-cancel]").addEventListener("click", renderSettings);
+    li.querySelector("form").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const [name, icon, color] = ev.target.querySelectorAll("input");
+      try {
+        await api(`/categories/${c.id}`, { method: "PUT", body: JSON.stringify({
+          name: name.value.trim(), icon: icon.value || "🛒", color: color.value,
+        })});
+        await loadAll();
+      } catch (err) { alert("Erreur : " + err.message); }
+    });
   }));
 }
 

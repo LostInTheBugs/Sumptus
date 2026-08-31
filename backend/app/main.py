@@ -11,7 +11,7 @@ from .routes.api import router as api_router
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
-app = FastAPI(title="Dépenses du foyer", version="2026.08.002")
+app = FastAPI(title="Dépenses du foyer", version="2026.08.003")
 app.include_router(api_router)
 
 

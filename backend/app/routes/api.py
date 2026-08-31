@@ -97,6 +97,18 @@ def create_member(body: MemberIn):
     return _member_row(row)
 
 
+@router.put("/members/{mid}")
+def update_member(mid: int, body: MemberIn):
+    with get_conn() as c:
+        cur = c.execute("UPDATE members SET name = ?, color = ? WHERE id = ?",
+                        (body.name.strip(), body.color, mid))
+        c.commit()
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Membre introuvable")
+        row = c.execute("SELECT * FROM members WHERE id = ?", (mid,)).fetchone()
+    return _member_row(row)
+
+
 @router.delete("/members/{mid}")
 def delete_member(mid: int):
     with get_conn() as c:
@@ -131,6 +143,18 @@ def create_account(body: AccountIn):
     return _account_row(row)
 
 
+@router.put("/accounts/{aid}")
+def update_account(aid: int, body: AccountIn):
+    with get_conn() as c:
+        cur = c.execute("UPDATE accounts SET name = ?, owner_id = ?, type = ? WHERE id = ?",
+                        (body.name.strip(), body.owner_id, body.type, aid))
+        c.commit()
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Compte introuvable")
+        row = c.execute("SELECT * FROM accounts WHERE id = ?", (aid,)).fetchone()
+    return _account_row(row)
+
+
 @router.delete("/accounts/{aid}")
 def delete_account(aid: int):
     with get_conn() as c:
@@ -161,6 +185,18 @@ def create_category(body: CategoryIn):
             row = c.execute("SELECT * FROM categories WHERE id = ?", (cur.lastrowid,)).fetchone()
         except sqlite3.IntegrityError:
             raise HTTPException(409, "Cette catégorie existe déjà")
+    return _category_row(row)
+
+
+@router.put("/categories/{cid}")
+def update_category(cid: int, body: CategoryIn):
+    with get_conn() as c:
+        cur = c.execute("UPDATE categories SET name = ?, icon = ?, color = ? WHERE id = ?",
+                        (body.name.strip(), body.icon, body.color, cid))
+        c.commit()
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Catégorie introuvable")
+        row = c.execute("SELECT * FROM categories WHERE id = ?", (cid,)).fetchone()
     return _category_row(row)
 
 

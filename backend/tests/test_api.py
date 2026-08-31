@@ -44,6 +44,12 @@ def test_members_crud(client):
     assert m["name"] == "Fred"
     assert client.post("/api/members", json={"name": "Fred"}).status_code == 409
     assert len(client.get("/api/members").json()) == 1
+    # édition
+    r = client.put(f"/api/members/{m['id']}", json={"name": "Frédéric", "color": "#ff0000"})
+    assert r.status_code == 200
+    assert r.json()["name"] == "Frédéric"
+    assert r.json()["color"] == "#ff0000"
+    assert client.put("/api/members/999", json={"name": "X"}).status_code == 404
     r = client.delete(f"/api/members/{m['id']}")
     assert r.status_code == 200
     assert client.get("/api/members").json() == []
@@ -178,6 +184,21 @@ def test_accounts(client):
     accs = client.get("/api/accounts").json()
     assert len(accs) == 2
     assert client.post("/api/accounts", json={"name": "Compte joint"}).status_code == 409
+    # édition
+    aid = accs[0]["id"]
+    r = client.put(f"/api/accounts/{aid}", json={"name": "Compte commun", "owner_id": None, "type": "joint"})
+    assert r.status_code == 200
+    assert r.json()["name"] == "Compte commun"
+    assert client.put("/api/accounts/999", json={"name": "X"}).status_code == 404
+
+
+def test_categories_edit(client):
+    c = _add_cat(client, "Courses")
+    r = client.put(f"/api/categories/{c['id']}", json={"name": "Alimentation", "icon": "🍎", "color": "#123456"})
+    assert r.status_code == 200
+    assert r.json()["name"] == "Alimentation"
+    assert r.json()["icon"] == "🍎"
+    assert client.put("/api/categories/999", json={"name": "X"}).status_code == 404
 
 
 def test_settings_default_equal(client):
