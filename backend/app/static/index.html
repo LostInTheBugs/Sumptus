@@ -10,36 +10,16 @@
 <header>
   <h1>🏠 DepensesMaison</h1>
   <nav>
-    <button class="tab active" data-tab="dashboard">📊 Tableau de bord</button>
+    <button class="tab active" data-tab="add">➕ Ajouter</button>
+    <button class="tab" data-tab="dashboard">📊 Tableau de bord</button>
     <button class="tab" data-tab="expenses">💶 Dépenses</button>
     <button class="tab" data-tab="settings">⚙️ Réglages</button>
   </nav>
 </header>
 
 <main>
-  <!-- ===== Dashboard ===== -->
-  <section id="tab-dashboard" class="tabpage active">
-    <div class="cards" id="dash-cards"></div>
-
-    <div class="two-col">
-      <div class="panel">
-        <h2>⚖️ Balance — qui doit quoi</h2>
-        <div id="dash-balance"></div>
-      </div>
-      <div class="panel">
-        <h2>🗂️ Par catégorie <span class="period" id="dash-cat-period"></span></h2>
-        <div id="dash-categories"></div>
-      </div>
-    </div>
-
-    <div class="panel">
-      <h2>📈 Par mois</h2>
-      <div id="dash-months"></div>
-    </div>
-  </section>
-
-  <!-- ===== Dépenses ===== -->
-  <section id="tab-expenses" class="tabpage">
+  <!-- ===== Ajouter une dépense (page par défaut) ===== -->
+  <section id="tab-add" class="tabpage active">
     <div class="panel">
       <h2>➕ Nouvelle dépense</h2>
       <form id="expense-form">
@@ -65,7 +45,31 @@
         <button type="submit" class="primary">Enregistrer</button>
       </form>
     </div>
+  </section>
 
+  <!-- ===== Dashboard ===== -->
+  <section id="tab-dashboard" class="tabpage">
+    <div class="cards" id="dash-cards"></div>
+
+    <div class="two-col">
+      <div class="panel">
+        <h2>⚖️ Balance — qui doit quoi</h2>
+        <div id="dash-balance"></div>
+      </div>
+      <div class="panel">
+        <h2>🗂️ Par catégorie <span class="period" id="dash-cat-period"></span></h2>
+        <div id="dash-categories"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>📈 Par mois</h2>
+      <div id="dash-months"></div>
+    </div>
+  </section>
+
+  <!-- ===== Dépenses ===== -->
+  <section id="tab-expenses" class="tabpage">
     <div class="panel">
       <h2>📋 Liste <span class="period">
         <input type="month" id="exp-filter-month">
