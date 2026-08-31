@@ -13,6 +13,7 @@
     <button class="tab active" data-tab="add">➕ Ajouter</button>
     <button class="tab" data-tab="dashboard">📊 Tableau de bord</button>
     <button class="tab" data-tab="expenses">💶 Dépenses</button>
+    <button class="tab" data-tab="charts">📈 Graphiques</button>
     <button class="tab" data-tab="settings">⚙️ Réglages</button>
   </nav>
 </header>
@@ -78,6 +79,28 @@
     </div>
   </section>
 
+  <!-- ===== Graphiques ===== -->
+  <section id="tab-charts" class="tabpage">
+    <div class="panel">
+      <h2>📅 Dépenses par année</h2>
+      <div class="chart-box"><canvas id="chart-years"></canvas></div>
+    </div>
+    <div class="two-col">
+      <div class="panel">
+        <h2>🧩 Répartition par type</h2>
+        <div class="chart-box"><canvas id="chart-categories"></canvas></div>
+      </div>
+      <div class="panel">
+        <h2>📊 Évolution mensuelle</h2>
+        <div class="chart-box"><canvas id="chart-monthly"></canvas></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>🗂️ Par type, par année</h2>
+      <div class="chart-box"><canvas id="chart-cat-year"></canvas></div>
+    </div>
+  </section>
+
   <!-- ===== Réglages ===== -->
   <section id="tab-settings" class="tabpage">
     <div class="panel">
@@ -133,6 +156,7 @@
   <span id="footer-status"></span>
 </footer>
 
-<script src="/static/app.js?v=2026.08.003"></script>
+<script src="/static/vendor/chart.umd.min.js?v=2026.08.004"></script>
+<script src="/static/app.js?v=2026.08.004"></script>
 </body>
 </html>

@@ -2,6 +2,11 @@
 
 All notable changes to DepensesMaison are documented in this file.
 
+## [2026.08.004] — 2026-08-31
+
+### Added
+- Charts page (📈) with Chart.js (bundled locally): total per year, category donut, monthly evolution per year, stacked category × year
+
 ## [2026.08.003] — 2026-08-31
 
 ### Added

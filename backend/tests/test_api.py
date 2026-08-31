@@ -39,6 +39,14 @@ def _add_cat(c, name="Courses"):
     return r.json()
 
 
+def _add_exp(c, date, amount, cat_id, member_id):
+    r = c.post("/api/expenses", json={
+        "date": date, "label": "Test", "amount": amount,
+        "category_id": cat_id["id"], "paid_by": member_id["id"], "split_mode": "equal"})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
 def test_members_crud(client):
     m = _add_member(client, "Fred")
     assert m["name"] == "Fred"
@@ -235,3 +243,23 @@ def test_settings_custom_bad_total(client):
 def test_settings_custom_without_shares(client):
     r = client.put("/api/settings", json={"default_split_mode": "custom"})
     assert r.status_code == 422
+
+
+def test_stats_analytics(client):
+    f = _add_member(client, "Fred")
+    c1 = _add_cat(client, "Courses")
+    c2 = _add_cat(client, "Resto")
+    _add_exp(client, "2025-01-05", 100.0, c1, f)
+    _add_exp(client, "2025-02-10", 50.0, c2, f)
+    _add_exp(client, "2026-03-15", 200.0, c1, f)
+    a = client.get("/api/stats/analytics").json()
+    assert [y["year"] for y in a["by_year"]] == ["2025", "2026"]
+    assert {y["year"]: y["total"] for y in a["by_year"]} == {"2025": 150.0, "2026": 200.0}
+    # catégorie x année : 3 lignes (Courses 2025, Resto 2025, Courses 2026)
+    cy = {(r["year"], r["name"]): r["total"] for r in a["by_category_year"]}
+    assert cy == {("2025", "Courses"): 100.0, ("2025", "Resto"): 50.0, ("2026", "Courses"): 200.0}
+    # par catégorie global : Courses 300, Resto 50
+    assert {c["name"]: c["total"] for c in a["by_category"]} == {"Courses": 300.0, "Resto": 50.0}
+    # mensuel
+    assert {m["month"]: m["total"] for m in a["by_month"]} == {
+        "2025-01": 100.0, "2025-02": 50.0, "2026-03": 200.0}

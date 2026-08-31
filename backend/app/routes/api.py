@@ -388,6 +388,44 @@ def update_settings(body: SettingsIn):
 
 # ---------- Stats ----------
 
+@router.get("/stats/analytics")
+def stats_analytics():
+    """Données pour les graphiques : par année, par catégorie, catégorie×année, mensuel."""
+    with get_conn() as c:
+        years = c.execute("""
+            SELECT substr(date,1,4) AS year, SUM(amount) AS total, COUNT(*) AS n
+            FROM expenses GROUP BY year ORDER BY year
+        """).fetchall()
+
+        cat_year = c.execute("""
+            SELECT substr(e.date,1,4) AS year, e.category_id AS cid,
+                   COALESCE(c.name,'Autres') AS name, COALESCE(c.icon,'🧾') AS icon,
+                   COALESCE(c.color,'#95a5a6') AS color, SUM(e.amount) AS total
+            FROM expenses e LEFT JOIN categories c ON c.id = e.category_id
+            GROUP BY year, e.category_id ORDER BY year
+        """).fetchall()
+
+        monthly = c.execute("""
+            SELECT substr(date,1,7) AS month, SUM(amount) AS total
+            FROM expenses GROUP BY month ORDER BY month
+        """).fetchall()
+
+        cats = c.execute("""
+            SELECT e.category_id AS cid, COALESCE(c.name,'Autres') AS name,
+                   COALESCE(c.icon,'🧾') AS icon, COALESCE(c.color,'#95a5a6') AS color,
+                   SUM(e.amount) AS total, COUNT(*) AS n
+            FROM expenses e LEFT JOIN categories c ON c.id = e.category_id
+            GROUP BY e.category_id ORDER BY total DESC
+        """).fetchall()
+
+    return {
+        "by_year": [dict(r) for r in years],
+        "by_category": [dict(r) for r in cats],
+        "by_category_year": [dict(r) for r in cat_year],
+        "by_month": [dict(r) for r in monthly],
+    }
+
+
 @router.get("/stats")
 def stats(month: str | None = None):
     """Totaux + répartition par catégorie + par mois. ?month=YYYY-MM filtre la vue détail."""

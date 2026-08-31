@@ -43,6 +43,7 @@ document.querySelectorAll(".tab").forEach((btn) => {
     document.querySelectorAll(".tabpage").forEach((p) => p.classList.remove("active"));
     btn.classList.add("active");
     $("#tab-" + btn.dataset.tab).classList.add("active");
+    if (btn.dataset.tab === "charts") renderCharts();
   });
 });
 
@@ -140,7 +141,110 @@ function renderDashboard() {
     : '<p class="muted">Aucune donnée.</p>';
 }
 
-/* ---------- Dépenses ---------- */
+/* ---------- Graphiques ---------- */
+let charts = {};
+
+function chartDefaults() {
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { labels: { color: "#8fa3bf", font: { size: 12 } } },
+      tooltip: {
+        backgroundColor: "#1d2a40", titleColor: "#e8eef7", bodyColor: "#e8eef7",
+        borderColor: "#2c3e60", borderWidth: 1,
+        callbacks: { label: (ctx) => ` ${ctx.parsed.y ?? ctx.parsed} €` },
+      },
+    },
+    scales: {
+      x: { ticks: { color: "#8fa3bf" }, grid: { color: "#1d2a40" } },
+      y: { ticks: { color: "#8fa3bf", callback: (v) => v + " €" }, grid: { color: "#1d2a40" } },
+    },
+  };
+}
+
+async function renderCharts() {
+  const a = await api("/stats/analytics");
+  Object.values(charts).forEach((c) => c?.destroy());
+  charts = {};
+
+  // 1. Dépenses par année
+  const years = a.by_year.map((y) => y.year);
+  charts.years = new Chart($("#chart-years"), {
+    type: "bar",
+    data: {
+      labels: years,
+      datasets: [{
+        label: "Total (€)", data: a.by_year.map((y) => y.total),
+        backgroundColor: "#4f8ef7", borderRadius: 8, maxBarThickness: 90,
+      }],
+    },
+    options: { ...chartDefaults(), plugins: { ...chartDefaults().plugins, legend: { display: false } } },
+  });
+
+  // 2. Répartition par catégorie (donut)
+  charts.categories = new Chart($("#chart-categories"), {
+    type: "doughnut",
+    data: {
+      labels: a.by_category.map((c) => `${c.icon} ${c.name}`),
+      datasets: [{
+        data: a.by_category.map((c) => c.total),
+        backgroundColor: a.by_category.map((c) => c.color),
+        borderColor: "#172030", borderWidth: 3,
+      }],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "right", labels: { color: "#8fa3bf", font: { size: 12 }, boxWidth: 14 } },
+        tooltip: { backgroundColor: "#1d2a40", titleColor: "#e8eef7", bodyColor: "#e8eef7",
+                   borderColor: "#2c3e60", borderWidth: 1,
+                   callbacks: { label: (ctx) => ` ${ctx.parsed} €` } },
+      },
+    },
+  });
+
+  // 3. Évolution mensuelle (une ligne par année)
+  const yearsList = [...new Set(a.by_month.map((m) => m.month.slice(0, 4)))].sort();
+  const months = [...new Set(a.by_month.map((m) => m.month))].sort();
+  const palette = ["#4f8ef7", "#35c07a", "#f7b731", "#ef5b6d", "#a55eea", "#fd9644", "#20bf6b", "#45aaf2"];
+  charts.monthly = new Chart($("#chart-monthly"), {
+    type: "line",
+    data: {
+      labels: months.map((m) => { const [y, mo] = m.split("-"); return `${mo}/${y.slice(2)}`; }),
+      datasets: yearsList.map((yr, i) => ({
+        label: yr,
+        data: months.map((m) => (m.startsWith(yr) ? (a.by_month.find((x) => x.month === m)?.total ?? 0) : null)),
+        borderColor: palette[i % palette.length], backgroundColor: palette[i % palette.length] + "33",
+        tension: 0.35, fill: true, pointRadius: 3, spanGaps: false,
+      })),
+    },
+    options: { ...chartDefaults(), scales: { ...chartDefaults().scales, x: { ticks: { color: "#8fa3bf", maxRotation: 45 } } } },
+  });
+
+  // 4. Par catégorie, par année (barres empilées)
+  const catNames = [...new Set(a.by_category_year.map((c) => c.name))];
+  const catColors = Object.fromEntries(a.by_category_year.map((c) => [c.name, c.color]));
+  charts.catYear = new Chart($("#chart-cat-year"), {
+    type: "bar",
+    data: {
+      labels: years,
+      datasets: catNames.map((cn) => ({
+        label: cn, data: years.map((yr) => a.by_category_year.find((x) => x.year === yr && x.name === cn)?.total ?? 0),
+        backgroundColor: catColors[cn], borderRadius: 3,
+      })),
+    },
+    options: {
+      ...chartDefaults(),
+      scales: {
+        x: { stacked: true, ticks: { color: "#8fa3bf" }, grid: { color: "#1d2a40" } },
+        y: { stacked: true, ticks: { color: "#8fa3bf", callback: (v) => v + " €" }, grid: { color: "#1d2a40" } },
+      },
+    },
+  });
+}
+
+/* ---------- Formulaire dépense ---------- */
 function renderExpenses() {
   // Populate selects (sans écraser la sélection)
   const keep = (sel) => { const v = sel.value; sel.innerHTML = ""; return v; };

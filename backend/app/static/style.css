@@ -124,3 +124,7 @@ form .primary { align-self: end; }
 .month-bar .v { font-size: 11px; font-variant-numeric: tabular-nums; }
 
 footer { text-align: center; color: var(--muted); font-size: 12px; padding: 14px; }
+
+/* Graphiques */
+.chart-box { position: relative; width: 100%; min-height: 300px; margin-top: 10px; }
+.chart-box canvas { max-height: 320px; }
