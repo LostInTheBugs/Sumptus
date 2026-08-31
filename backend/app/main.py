@@ -22,7 +22,9 @@ def _startup():
 
 @app.get("/")
 def index():
-    return FileResponse(STATIC_DIR / "index.html")
+    resp = FileResponse(STATIC_DIR / "index.html")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
