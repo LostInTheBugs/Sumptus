@@ -1,0 +1,67 @@
+"""Connexion SQLite + schéma."""
+import os
+import sqlite3
+from pathlib import Path
+
+DB_PATH = os.environ.get("DB_PATH", str(Path(__file__).resolve().parent.parent / "data" / "depenses.db"))
+
+
+def get_conn() -> sqlite3.Connection:
+    Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS members (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    color TEXT DEFAULT '#4f8ef7'
+);
+
+CREATE TABLE IF NOT EXISTS accounts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    owner_id INTEGER REFERENCES members(id) ON DELETE SET NULL,
+    type TEXT NOT NULL DEFAULT 'joint'   -- joint | perso
+);
+
+CREATE TABLE IF NOT EXISTS categories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    icon TEXT DEFAULT '🛒',
+    color TEXT DEFAULT '#4f8ef7'
+);
+
+CREATE TABLE IF NOT EXISTS expenses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,
+    label TEXT NOT NULL,
+    amount REAL NOT NULL,
+    category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+    paid_by INTEGER NOT NULL REFERENCES members(id) ON DELETE RESTRICT,
+    account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+    split_mode TEXT NOT NULL DEFAULT 'equal',  -- equal | custom
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Parts individuelles (split custom) : montant dû par chaque membre
+CREATE TABLE IF NOT EXISTS expense_shares (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    expense_id INTEGER NOT NULL REFERENCES expenses(id) ON DELETE CASCADE,
+    member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+    amount REAL NOT NULL,
+    UNIQUE (expense_id, member_id)
+);
+"""
+
+
+def init_db() -> None:
+    conn = get_conn()
+    try:
+        conn.executescript(SCHEMA)
+        conn.commit()
+    finally:
+        conn.close()

@@ -1,0 +1,180 @@
+"""Tests API DepensesMaison."""
+import os
+import sys
+import tempfile
+
+import pytest
+from fastapi.testclient import TestClient
+
+# DB de test isolée AVANT import de l'app
+_tmp = tempfile.mkdtemp()
+os.environ["DB_PATH"] = os.path.join(_tmp, "test.db")
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from app.main import app  # noqa: E402
+
+
+@pytest.fixture()
+def client():
+    with TestClient(app) as c:
+        # reset DB entre tests
+        from app import db
+        for table in ("expense_shares", "expenses", "members", "accounts", "categories"):
+            with db.get_conn() as conn:
+                conn.execute(f"DELETE FROM {table}")
+                conn.commit()
+        yield c
+
+
+def _add_member(c, name):
+    r = c.post("/api/members", json={"name": name, "color": "#111111"})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _add_cat(c, name="Courses"):
+    r = c.post("/api/categories", json={"name": name, "icon": "🛒", "color": "#fff"})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_members_crud(client):
+    m = _add_member(client, "Fred")
+    assert m["name"] == "Fred"
+    assert client.post("/api/members", json={"name": "Fred"}).status_code == 409
+    assert len(client.get("/api/members").json()) == 1
+    r = client.delete(f"/api/members/{m['id']}")
+    assert r.status_code == 200
+    assert client.get("/api/members").json() == []
+
+
+def test_member_delete_blocked_with_expenses(client):
+    m = _add_member(client, "Fred")
+    c = _add_cat(client)
+    r = client.post("/api/expenses", json={
+        "date": "2026-08-01", "label": "Courses", "amount": 50.0,
+        "category_id": c["id"], "paid_by": m["id"],
+    })
+    assert r.status_code == 200, r.text
+    assert client.delete(f"/api/members/{m['id']}").status_code == 409
+
+
+def test_expense_equal_split(client):
+    f = _add_member(client, "Fred")
+    s = _add_member(client, "Sophie")
+    c = _add_cat(client)
+    r = client.post("/api/expenses", json={
+        "date": "2026-08-01", "label": "Courses", "amount": 50.0,
+        "category_id": c["id"], "paid_by": f["id"],
+    })
+    assert r.status_code == 200, r.text
+    e = r.json()
+    assert e["split_mode"] == "equal"
+    assert len(e["shares"]) == 2
+    assert all(abs(s["amount"] - 25.0) < 0.01 for s in e["shares"])
+
+
+def test_expense_custom_split(client):
+    f = _add_member(client, "Fred")
+    s = _add_member(client, "Sophie")
+    r = client.post("/api/expenses", json={
+        "date": "2026-08-02", "label": "Resto", "amount": 40.0,
+        "paid_by": f["id"], "split_mode": "custom",
+        "shares": [{"member_id": f["id"], "amount": 30.0},
+                   {"member_id": s["id"], "amount": 10.0}],
+    })
+    assert r.status_code == 200, r.text
+    e = r.json()
+    assert {s["member_id"]: s["amount"] for s in e["shares"]} == {f["id"]: 30.0, s["id"]: 10.0}
+
+
+def test_custom_split_total_mismatch(client):
+    f = _add_member(client, "Fred")
+    s = _add_member(client, "Sophie")
+    r = client.post("/api/expenses", json={
+        "date": "2026-08-02", "label": "Resto", "amount": 40.0,
+        "paid_by": f["id"], "split_mode": "custom",
+        "shares": [{"member_id": f["id"], "amount": 20.0},
+                   {"member_id": s["id"], "amount": 10.0}],
+    })
+    assert r.status_code == 422
+
+
+def test_balance_and_debts(client):
+    f = _add_member(client, "Fred")
+    s = _add_member(client, "Sophie")
+    # Fred paie 100 (split 50/50) → Sophie lui doit 50
+    r = client.post("/api/expenses", json={
+        "date": "2026-08-01", "label": "Courses", "amount": 100.0, "paid_by": f["id"],
+    })
+    assert r.status_code == 200
+    b = client.get("/api/balance").json()
+    by_id = {m["member_id"]: m for m in b["members"]}
+    assert by_id[f["id"]]["balance"] == 50.0
+    assert by_id[s["id"]]["balance"] == -50.0
+    assert b["debts"] == [{"from_id": s["id"], "from_name": "Sophie",
+                           "to_id": f["id"], "to_name": "Fred", "amount": 50.0}]
+
+
+def test_balance_custom_split(client):
+    f = _add_member(client, "Fred")
+    s = _add_member(client, "Sophie")
+    # Fred paie 100, Sophie devait 100 (split 100% Sophie) → Fred a avancé 100
+    client.post("/api/expenses", json={
+        "date": "2026-08-01", "label": "Billet", "amount": 100.0, "paid_by": f["id"],
+        "split_mode": "custom", "shares": [{"member_id": s["id"], "amount": 100.0}],
+    })
+    b = client.get("/api/balance").json()
+    by_id = {m["member_id"]: m for m in b["members"]}
+    assert by_id[f["id"]]["balance"] == 100.0
+    assert by_id[s["id"]]["balance"] == -100.0
+
+
+def test_stats(client):
+    f = _add_member(client, "Fred")
+    c = _add_cat(client, "Courses")
+    for day, amount in [("2026-08-05", 50.0), ("2026-08-12", 30.0), ("2026-07-20", 100.0)]:
+        client.post("/api/expenses", json={
+            "date": day, "label": "X", "amount": amount,
+            "category_id": c["id"], "paid_by": f["id"],
+        })
+    st = client.get("/api/stats").json()
+    assert st["totals"]["total"] == 180.0
+    assert st["totals"]["count"] == 3
+    assert st["by_category"][0]["total"] == 180.0
+    assert len(st["by_month"]) == 2
+
+    d = client.get("/api/stats?month=2026-08").json()["detail"]
+    assert d["total"] == 80.0
+    assert d["by_category"][0]["total"] == 80.0
+    assert d["by_member"][0]["total"] == 80.0
+
+
+def test_filter_month(client):
+    f = _add_member(client, "Fred")
+    client.post("/api/expenses", json={"date": "2026-08-01", "label": "A", "amount": 10.0, "paid_by": f["id"]})
+    client.post("/api/expenses", json={"date": "2026-07-01", "label": "B", "amount": 20.0, "paid_by": f["id"]})
+    assert len(client.get("/api/expenses?month=2026-08").json()) == 1
+    assert len(client.get("/api/expenses?month=2026-07").json()) == 1
+    assert client.get("/api/expenses?month=2026-13").status_code == 422
+
+
+def test_delete_expense(client):
+    f = _add_member(client, "Fred")
+    e = client.post("/api/expenses", json={
+        "date": "2026-08-01", "label": "A", "amount": 10.0, "paid_by": f["id"],
+    }).json()
+    assert client.delete(f"/api/expenses/{e['id']}").status_code == 200
+    assert client.get("/api/expenses").json() == []
+
+
+def test_accounts(client):
+    f = _add_member(client, "Fred")
+    r = client.post("/api/accounts", json={"name": "Compte joint", "type": "joint"})
+    assert r.status_code == 200
+    r = client.post("/api/accounts", json={"name": "Compte perso Fred", "owner_id": f["id"], "type": "perso"})
+    assert r.status_code == 200
+    accs = client.get("/api/accounts").json()
+    assert len(accs) == 2
+    assert client.post("/api/accounts", json={"name": "Compte joint"}).status_code == 409

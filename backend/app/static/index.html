@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DepensesMaison</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>🏠 DepensesMaison</h1>
+  <nav>
+    <button class="tab active" data-tab="dashboard">📊 Tableau de bord</button>
+    <button class="tab" data-tab="expenses">💶 Dépenses</button>
+    <button class="tab" data-tab="settings">⚙️ Réglages</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ===== Dashboard ===== -->
+  <section id="tab-dashboard" class="tabpage active">
+    <div class="cards" id="dash-cards"></div>
+
+    <div class="two-col">
+      <div class="panel">
+        <h2>⚖️ Balance — qui doit quoi</h2>
+        <div id="dash-balance"></div>
+      </div>
+      <div class="panel">
+        <h2>🗂️ Par catégorie <span class="period" id="dash-cat-period"></span></h2>
+        <div id="dash-categories"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>📈 Par mois</h2>
+      <div id="dash-months"></div>
+    </div>
+  </section>
+
+  <!-- ===== Dépenses ===== -->
+  <section id="tab-expenses" class="tabpage">
+    <div class="panel">
+      <h2>➕ Nouvelle dépense</h2>
+      <form id="expense-form">
+        <div class="form-grid">
+          <label>Date <input type="date" id="exp-date" required></label>
+          <label>Libellé <input type="text" id="exp-label" placeholder="Courses Leclerc…" required></label>
+          <label>Montant (€) <input type="number" id="exp-amount" step="0.01" min="0.01" placeholder="42,50" required></label>
+          <label>Catégorie <select id="exp-category"></select></label>
+          <label>Payé par <select id="exp-paidby"></select></label>
+          <label>Compte <select id="exp-account"></select></label>
+          <label>Répartition
+            <select id="exp-split">
+              <option value="equal">Égal entre tous</option>
+              <option value="custom">Personnalisée…</option>
+            </select>
+          </label>
+        </div>
+        <div id="split-editor" class="hidden">
+          <h3>Parts par membre (total = montant)</h3>
+          <div id="split-inputs"></div>
+          <p id="split-total" class="muted"></p>
+        </div>
+        <button type="submit" class="primary">Enregistrer</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h2>📋 Liste <span class="period">
+        <input type="month" id="exp-filter-month">
+        <button id="exp-filter-clear" class="small">Tout</button>
+      </span></h2>
+      <div id="expense-list"></div>
+    </div>
+  </section>
+
+  <!-- ===== Réglages ===== -->
+  <section id="tab-settings" class="tabpage">
+    <div class="two-col">
+      <div class="panel">
+        <h2>👥 Membres</h2>
+        <form id="member-form" class="inline-form">
+          <input type="text" id="member-name" placeholder="Prénom" required>
+          <input type="color" id="member-color" value="#4f8ef7">
+          <button type="submit" class="primary">Ajouter</button>
+        </form>
+        <ul id="member-list" class="chip-list"></ul>
+      </div>
+      <div class="panel">
+        <h2>🏦 Comptes</h2>
+        <form id="account-form" class="inline-form">
+          <input type="text" id="account-name" placeholder="Nom du compte (joint, perso…)" required>
+          <select id="account-owner"><option value="">— joint —</option></select>
+          <button type="submit" class="primary">Ajouter</button>
+        </form>
+        <ul id="account-list" class="chip-list"></ul>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>🗂️ Catégories</h2>
+      <form id="category-form" class="inline-form">
+        <input type="text" id="category-name" placeholder="Nom (courses, énergie…)" required>
+        <input type="text" id="category-icon" placeholder="🛒" maxlength="4" style="width:60px">
+        <input type="color" id="category-color" value="#4f8ef7">
+        <button type="submit" class="primary">Ajouter</button>
+      </form>
+      <ul id="category-list" class="chip-list"></ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span id="footer-status"></span>
+</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

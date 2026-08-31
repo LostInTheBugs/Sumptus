@@ -1,0 +1,347 @@
+"""Routes API — membres, comptes, catégories, dépenses, balance, stats."""
+import sqlite3
+from datetime import date, datetime
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+from ..db import get_conn
+
+router = APIRouter(prefix="/api")
+
+
+# ---------- Schémas ----------
+
+class MemberIn(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    color: str = "#4f8ef7"
+
+
+class AccountIn(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    owner_id: int | None = None
+    type: str = "joint"
+
+
+class CategoryIn(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    icon: str = "🛒"
+    color: str = "#4f8ef7"
+
+
+class ShareIn(BaseModel):
+    member_id: int
+    amount: float = Field(gt=0)
+
+
+class ExpenseIn(BaseModel):
+    date: str
+    label: str = Field(min_length=1, max_length=200)
+    amount: float = Field(gt=0)
+    category_id: int | None = None
+    paid_by: int
+    account_id: int | None = None
+    split_mode: str = "equal"
+    shares: list[ShareIn] | None = None  # requis si split_mode == "custom"
+
+
+def _member_row(r):
+    return {"id": r["id"], "name": r["name"], "color": r["color"]}
+
+
+def _account_row(r):
+    return {"id": r["id"], "name": r["name"], "owner_id": r["owner_id"], "type": r["type"]}
+
+
+def _category_row(r):
+    return {"id": r["id"], "name": r["name"], "icon": r["icon"], "color": r["color"]}
+
+
+def _validate_date(d: str) -> str:
+    try:
+        date.fromisoformat(d)
+    except ValueError:
+        raise HTTPException(422, "Date invalide (format YYYY-MM-DD)")
+    return d
+
+
+# ---------- Membres ----------
+
+@router.get("/members")
+def list_members():
+    with get_conn() as c:
+        rows = c.execute("SELECT * FROM members ORDER BY name").fetchall()
+    return [_member_row(r) for r in rows]
+
+
+@router.post("/members")
+def create_member(body: MemberIn):
+    with get_conn() as c:
+        try:
+            cur = c.execute("INSERT INTO members (name, color) VALUES (?, ?)", (body.name.strip(), body.color))
+            c.commit()
+            row = c.execute("SELECT * FROM members WHERE id = ?", (cur.lastrowid,)).fetchone()
+        except sqlite3.IntegrityError:
+            raise HTTPException(409, "Ce membre existe déjà")
+    return _member_row(row)
+
+
+@router.delete("/members/{mid}")
+def delete_member(mid: int):
+    with get_conn() as c:
+        # Les dépenses payées par ce membre empêchent la suppression (RESTRICT)
+        try:
+            c.execute("DELETE FROM members WHERE id = ?", (mid,))
+            c.commit()
+        except sqlite3.IntegrityError:
+            raise HTTPException(409, "Impossible : ce membre a des dépenses ou parts liées")
+    return {"ok": True}
+
+
+# ---------- Comptes ----------
+
+@router.get("/accounts")
+def list_accounts():
+    with get_conn() as c:
+        rows = c.execute("SELECT * FROM accounts ORDER BY name").fetchall()
+    return [_account_row(r) for r in rows]
+
+
+@router.post("/accounts")
+def create_account(body: AccountIn):
+    with get_conn() as c:
+        try:
+            cur = c.execute("INSERT INTO accounts (name, owner_id, type) VALUES (?, ?, ?)",
+                            (body.name.strip(), body.owner_id, body.type))
+            c.commit()
+            row = c.execute("SELECT * FROM accounts WHERE id = ?", (cur.lastrowid,)).fetchone()
+        except sqlite3.IntegrityError:
+            raise HTTPException(409, "Ce compte existe déjà")
+    return _account_row(row)
+
+
+@router.delete("/accounts/{aid}")
+def delete_account(aid: int):
+    with get_conn() as c:
+        try:
+            c.execute("DELETE FROM accounts WHERE id = ?", (aid,))
+            c.commit()
+        except sqlite3.IntegrityError:
+            raise HTTPException(409, "Impossible : des dépenses utilisent ce compte")
+    return {"ok": True}
+
+
+# ---------- Catégories ----------
+
+@router.get("/categories")
+def list_categories():
+    with get_conn() as c:
+        rows = c.execute("SELECT * FROM categories ORDER BY name").fetchall()
+    return [_category_row(r) for r in rows]
+
+
+@router.post("/categories")
+def create_category(body: CategoryIn):
+    with get_conn() as c:
+        try:
+            cur = c.execute("INSERT INTO categories (name, icon, color) VALUES (?, ?, ?)",
+                            (body.name.strip(), body.icon, body.color))
+            c.commit()
+            row = c.execute("SELECT * FROM categories WHERE id = ?", (cur.lastrowid,)).fetchone()
+        except sqlite3.IntegrityError:
+            raise HTTPException(409, "Cette catégorie existe déjà")
+    return _category_row(row)
+
+
+@router.delete("/categories/{cid}")
+def delete_category(cid: int):
+    with get_conn() as c:
+        try:
+            c.execute("DELETE FROM categories WHERE id = ?", (cid,))
+            c.commit()
+        except sqlite3.IntegrityError:
+            raise HTTPException(409, "Impossible : des dépenses utilisent cette catégorie")
+    return {"ok": True}
+
+
+# ---------- Dépenses ----------
+
+def _expense_full(c, eid: int):
+    row = c.execute("""
+        SELECT e.*, cat.name AS category_name, cat.icon AS category_icon,
+               m.name AS paid_by_name, a.name AS account_name
+        FROM expenses e
+        LEFT JOIN categories cat ON cat.id = e.category_id
+        LEFT JOIN members m ON m.id = e.paid_by
+        LEFT JOIN accounts a ON a.id = e.account_id
+        WHERE e.id = ?
+    """, (eid,)).fetchone()
+    if not row:
+        return None
+    d = dict(row)
+    d["category_name"] = row["category_name"]
+    d["category_icon"] = row["category_icon"]
+    d["paid_by_name"] = row["paid_by_name"]
+    d["account_name"] = row["account_name"]
+    shares = c.execute("SELECT member_id, amount FROM expense_shares WHERE expense_id = ?", (eid,)).fetchall()
+    d["shares"] = [{"member_id": s["member_id"], "amount": s["amount"]} for s in shares]
+    return d
+
+
+@router.get("/expenses")
+def list_expenses(month: str | None = None, category_id: int | None = None):
+    """Filtre optionnel : ?month=YYYY-MM et/ou ?category_id=N"""
+    where, params = [], []
+    if month:
+        try:
+            datetime.strptime(month, "%Y-%m")
+        except ValueError:
+            raise HTTPException(422, "month invalide (format YYYY-MM)")
+        where.append("substr(e.date,1,7) = ?")
+        params.append(month)
+    if category_id:
+        where.append("e.category_id = ?")
+        params.append(category_id)
+    sql = """
+        SELECT e.id FROM expenses e
+        {where}
+        ORDER BY e.date DESC, e.id DESC
+    """.format(where="WHERE " + " AND ".join(where) if where else "")
+    with get_conn() as c:
+        ids = [r["id"] for r in c.execute(sql, params).fetchall()]
+        return [_expense_full(c, i) for i in ids]
+
+
+@router.post("/expenses")
+def create_expense(body: ExpenseIn):
+    _validate_date(body.date)
+    with get_conn() as c:
+        cur = c.execute("""
+            INSERT INTO expenses (date, label, amount, category_id, paid_by, account_id, split_mode)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (body.date, body.label.strip(), body.amount, body.category_id, body.paid_by,
+              body.account_id, body.split_mode))
+        eid = cur.lastrowid
+        if body.split_mode == "custom":
+            if not body.shares:
+                raise HTTPException(422, "split_mode=custom nécessite la liste shares")
+            total = 0.0
+            for s in body.shares:
+                c.execute("INSERT INTO expense_shares (expense_id, member_id, amount) VALUES (?, ?, ?)",
+                          (eid, s.member_id, s.amount))
+                total += s.amount
+            if abs(total - body.amount) > 0.01:
+                raise HTTPException(422, "La somme des parts ne correspond pas au montant")
+        else:
+            # split égal entre tous les membres
+            members = c.execute("SELECT id FROM members ORDER BY id").fetchall()
+            if not members:
+                raise HTTPException(422, "Créez d'abord au moins un membre")
+            part = round(body.amount / len(members), 2)
+            for m in members:
+                c.execute("INSERT INTO expense_shares (expense_id, member_id, amount) VALUES (?, ?, ?)",
+                          (eid, m["id"], part))
+        c.commit()
+        return _expense_full(c, eid)
+
+
+@router.delete("/expenses/{eid}")
+def delete_expense(eid: int):
+    with get_conn() as c:
+        c.execute("DELETE FROM expenses WHERE id = ?", (eid,))
+        c.commit()
+    return {"ok": True}
+
+
+# ---------- Balance ----------
+
+@router.get("/balance")
+def balance():
+    """Solde par membre : payé vs dû. Dettes nettes simplifiées."""
+    with get_conn() as c:
+        members = c.execute("SELECT * FROM members ORDER BY id").fetchall()
+        if not members:
+            return {"members": [], "debts": []}
+
+        paid = {m["id"]: 0.0 for m in members}
+        owed = {m["id"]: 0.0 for m in members}
+        for r in c.execute("SELECT paid_by, amount FROM expenses").fetchall():
+            paid[r["paid_by"]] += r["amount"]
+        for r in c.execute("SELECT member_id, amount FROM expense_shares").fetchall():
+            owed[r["member_id"]] += r["amount"]
+
+        out = []
+        for m in members:
+            balance_val = round(paid[m["id"]] - owed[m["id"]], 2)
+            out.append({"member_id": m["id"], "name": m["name"], "color": m["color"],
+                        "paid": round(paid[m["id"]], 2), "owed": round(owed[m["id"]], 2),
+                        "balance": balance_val})
+
+        # Dettes nettes (greedy) : négatif doit à positif — copies, ne pas toucher aux soldes affichés
+        creditors = [dict(o) for o in out if o["balance"] > 0.01]
+        debtors = [dict(o) for o in out if o["balance"] < -0.01]
+        debts = []
+        i, j = 0, 0
+        while i < len(debtors) and j < len(creditors):
+            d, ccred = debtors[i], creditors[j]
+            amount = round(min(-d["balance"], ccred["balance"]), 2)
+            if amount >= 0.01:
+                debts.append({"from_id": d["member_id"], "from_name": d["name"],
+                              "to_id": ccred["member_id"], "to_name": ccred["name"],
+                              "amount": amount})
+            d["balance"] += amount
+            ccred["balance"] -= amount
+            if d["balance"] > -0.01:
+                i += 1
+            if ccred["balance"] < 0.01:
+                j += 1
+        return {"members": out, "debts": debts}
+
+
+# ---------- Stats ----------
+
+@router.get("/stats")
+def stats(month: str | None = None):
+    """Totaux + répartition par catégorie + par mois. ?month=YYYY-MM filtre la vue détail."""
+    with get_conn() as c:
+        totals = c.execute("SELECT COALESCE(SUM(amount),0) AS t FROM expenses").fetchone()["t"]
+        count = c.execute("SELECT COUNT(*) AS n FROM expenses").fetchone()["n"]
+
+        by_cat = c.execute("""
+            SELECT cat.id, cat.name, cat.icon, cat.color, SUM(e.amount) AS total
+            FROM expenses e JOIN categories cat ON cat.id = e.category_id
+            GROUP BY cat.id ORDER BY total DESC
+        """).fetchall()
+
+        by_month = c.execute("""
+            SELECT substr(date,1,7) AS month, SUM(amount) AS total, COUNT(*) AS n
+            FROM expenses GROUP BY month ORDER BY month
+        """).fetchall()
+
+        detail = None
+        if month:
+            try:
+                datetime.strptime(month, "%Y-%m")
+            except ValueError:
+                raise HTTPException(422, "month invalide")
+            detail = {
+                "total": c.execute("SELECT COALESCE(SUM(amount),0) AS t FROM expenses WHERE substr(date,1,7)=?",
+                                   (month,)).fetchone()["t"],
+                "by_category": [dict(r) for r in c.execute("""
+                    SELECT cat.name, cat.icon, cat.color, SUM(e.amount) AS total
+                    FROM expenses e JOIN categories cat ON cat.id = e.category_id
+                    WHERE substr(e.date,1,7)=? GROUP BY cat.id ORDER BY total DESC
+                """, (month,)).fetchall()],
+                "by_member": [dict(r) for r in c.execute("""
+                    SELECT m.name, m.color, SUM(e.amount) AS total
+                    FROM expenses e JOIN members m ON m.id = e.paid_by
+                    WHERE substr(e.date,1,7)=? GROUP BY m.id ORDER BY total DESC
+                """, (month,)).fetchall()],
+            }
+
+        return {
+            "totals": {"total": round(totals, 2), "count": count},
+            "by_category": [dict(r) for r in by_cat],
+            "by_month": [dict(r) for r in by_month],
+            "detail": detail,
+        }

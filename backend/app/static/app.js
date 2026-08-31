@@ -1,0 +1,381 @@
+/* DepensesMaison — logique front */
+"use strict";
+
+const $ = (sel) => document.querySelector(sel);
+
+const state = {
+  members: [],
+  accounts: [],
+  categories: [],
+  expenses: [],
+  balance: null,
+  stats: null,
+  filterMonth: null,
+  editingExpense: null,
+};
+
+const fmtEUR = (v) =>
+  new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(v || 0);
+
+const fmtDate = (iso) => {
+  const [y, m, d] = iso.split("-");
+  return `${d}/${m}/${y}`;
+};
+
+async function api(path, opts = {}) {
+  const res = await fetch("/api" + path, {
+    headers: { "Content-Type": "application/json" },
+    ...opts,
+  });
+  if (!res.ok) {
+    let msg = res.statusText;
+    try { msg = (await res.json()).detail || msg; } catch (e) {}
+    throw new Error(msg);
+  }
+  return res.status === 204 ? null : res.json();
+}
+
+/* ---------- Navigation ---------- */
+document.querySelectorAll(".tab").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".tabpage").forEach((p) => p.classList.remove("active"));
+    btn.classList.add("active");
+    $("#tab-" + btn.dataset.tab).classList.add("active");
+  });
+});
+
+/* ---------- Chargement global ---------- */
+async function loadAll() {
+  const [members, accounts, categories, expenses, balance, stats] = await Promise.all([
+    api("/members"), api("/accounts"), api("/categories"), api("/expenses"),
+    api("/balance"), api("/stats"),
+  ]);
+  state.members = members;
+  state.accounts = accounts;
+  state.categories = categories;
+  state.expenses = expenses;
+  state.balance = balance;
+  state.stats = stats;
+  renderAll();
+}
+
+function renderAll() {
+  renderDashboard();
+  renderExpenses();
+  renderSettings();
+  $("#footer-status").textContent = `${state.expenses.length} dépenses · ${state.members.length} membre(s)`;
+}
+
+/* ---------- Dashboard ---------- */
+function renderDashboard() {
+  const s = state.stats;
+  const cards = $("#dash-cards");
+  const month = new Date().toISOString().slice(0, 7);
+  const cur = (s.by_month || []).find((m) => m.month === month);
+  const total = s.totals?.total || 0;
+  const avg = (s.by_month?.length || 0) > 0 ? total / s.by_month.length : 0;
+  cards.innerHTML = `
+    <div class="card"><div class="label">Total dépensé</div><div class="value">${fmtEUR(total)}</div>
+      <div class="sub">${s.totals?.count ?? 0} dépenses</div></div>
+    <div class="card"><div class="label">Ce mois-ci</div><div class="value">${fmtEUR(cur?.total || 0)}</div>
+      <div class="sub">${cur?.n ?? 0} dépenses</div></div>
+    <div class="card"><div class="label">Moyenne / mois</div><div class="value">${fmtEUR(avg)}</div></div>
+  `;
+
+  // Balance
+  const bal = state.balance;
+  const el = $("#dash-balance");
+  if (!bal.members.length) {
+    el.innerHTML = '<p class="muted">Ajoute des membres et des dépenses pour voir la balance.</p>';
+  } else {
+    el.innerHTML = `
+      <table>
+        <thead><tr><th>Membre</th><th class="num">A payé</th><th class="num">Devait</th><th class="num">Solde</th></tr></thead>
+        <tbody>
+          ${bal.members.map((m) => `
+            <tr>
+              <td><span class="dot" style="background:${m.color}"></span>${escapeHtml(m.name)}</td>
+              <td class="num">${fmtEUR(m.paid)}</td>
+              <td class="num">${fmtEUR(m.owed)}</td>
+              <td class="num ${m.balance >= 0 ? "debt-ok" : "debt-bad"}">${m.balance >= 0 ? "+" : ""}${fmtEUR(m.balance)}</td>
+            </tr>`).join("")}
+        </tbody>
+      </table>
+      ${bal.debts.length ? `<h3 style="font-size:13px;margin:12px 0 6px;color:var(--muted)">Remboursements</h3><table>
+        <tbody>${bal.debts.map((d) => `
+          <tr><td>${escapeHtml(d.from_name)}</td><td class="num">→</td><td>${escapeHtml(d.to_name)}</td>
+          <td class="num"><b>${fmtEUR(d.amount)}</b></td></tr>`).join("")}
+        </tbody></table>` : `<p class="muted" style="margin-top:8px">✅ Tout est équilibré !</p>`}`;
+  }
+
+  // Catégories
+  const curCats = s.detail ? s.detail.by_category : s.by_category;
+  const curTotal = s.detail ? s.detail.total : total;
+  $("#dash-cat-period").textContent = s.detail ? `(${s.detail.month})` : "(tout)";
+  const catEl = $("#dash-categories");
+  if (!curCats.length) {
+    catEl.innerHTML = '<p class="muted">Aucune dépense.</p>';
+  } else {
+    catEl.innerHTML = curCats.map((c) => `
+      <div class="bar-row">
+        <span class="bar-label">${c.icon} ${escapeHtml(c.name)}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${curTotal ? (c.total / curTotal) * 100 : 0}%;background:${c.color}"></div></div>
+        <span class="bar-val">${fmtEUR(c.total)}</span>
+      </div>`).join("");
+  }
+
+  // Par mois
+  const months = s.by_month || [];
+  const max = Math.max(1, ...months.map((m) => m.total));
+  $("#dash-months").innerHTML = months.length
+    ? `<div class="month-bars">${months.map((m) => `
+        <div class="month-bar">
+          <span class="v">${fmtEUR(m.total)}</span>
+          <div class="bar" style="height:${(m.total / max) * 100}%"></div>
+          <span class="m">${m.month.slice(0, 7)}</span>
+        </div>`).join("")}</div>`
+    : '<p class="muted">Aucune donnée.</p>';
+}
+
+/* ---------- Dépenses ---------- */
+function renderExpenses() {
+  // Populate selects (sans écraser la sélection)
+  const keep = (sel) => { const v = sel.value; sel.innerHTML = ""; return v; };
+  const catSel = $("#exp-category");
+  const catVal = keep(catSel);
+  catSel.innerHTML = '<option value="">— aucune —</option>' +
+    state.categories.map((c) => `<option value="${c.id}">${c.icon} ${escapeHtml(c.name)}</option>`).join("");
+  catSel.value = catVal;
+
+  const paySel = $("#exp-paidby");
+  const payVal = keep(paySel);
+  paySel.innerHTML = state.members.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join("");
+  paySel.value = payVal;
+
+  const accSel = $("#exp-account");
+  const accVal = keep(accSel);
+  accSel.innerHTML = '<option value="">— compte —</option>' +
+    state.accounts.map((a) => `<option value="${a.id}">${escapeHtml(a.name)}</option>`).join("");
+  accSel.value = accVal;
+
+  renderSplitInputs();
+
+  // Filtre mois
+  const fm = $("#exp-filter-month");
+  fm.value = state.filterMonth || "";
+
+  // Liste
+  let list = state.expenses;
+  if (state.filterMonth) list = list.filter((e) => e.date.slice(0, 7) === state.filterMonth);
+  const el = $("#expense-list");
+  if (!list.length) {
+    el.innerHTML = '<p class="empty">Aucune dépense' + (state.filterMonth ? " ce mois-ci" : "") + '.</p>';
+    return;
+  }
+  el.innerHTML = `<table>
+    <thead><tr><th>Date</th><th>Libellé</th><th>Catégorie</th><th>Payé par</th><th class="num">Montant</th><th></th></tr></thead>
+    <tbody>${list.map((e) => `
+      <tr>
+        <td>${fmtDate(e.date)}</td>
+        <td>${escapeHtml(e.label)}${e.account_name ? `<br><span class="muted" style="font-size:11px">${escapeHtml(e.account_name)}</span>` : ""}</td>
+        <td>${e.category_name ? `${e.category_icon} ${escapeHtml(e.category_name)}` : '<span class="muted">—</span>'}</td>
+        <td>${escapeHtml(e.paid_by_name)}</td>
+        <td class="num"><b>${fmtEUR(e.amount)}</b></td>
+        <td class="row-actions"><button class="danger" data-del="${e.id}" title="Supprimer">✕</button></td>
+      </tr>`).join("")}</tbody>
+  </table>`;
+  el.querySelectorAll("[data-del]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (!confirm("Supprimer cette dépense ?")) return;
+      await api("/expenses/" + btn.dataset.del, { method: "DELETE" });
+      await loadAll();
+    });
+  });
+}
+
+function renderSplitInputs() {
+  const mode = $("#exp-split").value;
+  $("#split-editor").classList.toggle("hidden", mode !== "custom");
+  if (mode !== "custom") return;
+  const div = $("#split-inputs");
+  div.innerHTML = state.members.map((m) => `
+    <div class="row">
+      <span style="width:140px"><span class="dot" style="background:${m.color}"></span>${escapeHtml(m.name)}</span>
+      <input type="number" step="0.01" min="0" data-member="${m.id}" placeholder="0,00" style="width:140px">
+    </div>`).join("");
+  div.querySelectorAll("input").forEach((i) => i.addEventListener("input", updateSplitTotal));
+  updateSplitTotal();
+}
+
+function updateSplitTotal() {
+  const total = [...$("#split-inputs").querySelectorAll("input")].reduce((s, i) => s + (parseFloat(i.value) || 0), 0);
+  const target = parseFloat($("#exp-amount").value) || 0;
+  const el = $("#split-total");
+  el.textContent = `Total parts : ${fmtEUR(total)} / ${fmtEUR(target)}`;
+  el.style.color = Math.abs(total - target) < 0.01 ? "var(--green)" : "var(--red)";
+}
+
+$("#exp-split").addEventListener("change", renderSplitInputs);
+$("#exp-amount").addEventListener("input", () => { if ($("#exp-split").value === "custom") updateSplitTotal(); });
+
+$("#expense-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const body = {
+    date: $("#exp-date").value || new Date().toISOString().slice(0, 10),
+    label: $("#exp-label").value.trim(),
+    amount: parseFloat($("#exp-amount").value),
+    category_id: $("#exp-category").value ? parseInt($("#exp-category").value) : null,
+    paid_by: parseInt($("#exp-paidby").value),
+    account_id: $("#exp-account").value ? parseInt($("#exp-account").value) : null,
+    split_mode: $("#exp-split").value,
+  };
+  if (body.split_mode === "custom") {
+    const shares = [...$("#split-inputs").querySelectorAll("input")].map((i) => ({
+      member_id: parseInt(i.dataset.member), amount: parseFloat(i.value) || 0,
+    })).filter((s) => s.amount > 0);
+    if (!shares.length) { alert("Renseigne au moins une part"); return; }
+    body.shares = shares;
+  }
+  try {
+    await api("/expenses", { method: "POST", body: JSON.stringify(body) });
+    ev.target.reset();
+    $("#exp-date").value = new Date().toISOString().slice(0, 10);
+    await loadAll();
+  } catch (err) { alert("Erreur : " + err.message); }
+});
+
+$("#exp-filter-month").addEventListener("change", async () => {
+  state.filterMonth = $("#exp-filter-month").value || null;
+  const [expenses, stats] = await Promise.all([
+    api("/expenses" + (state.filterMonth ? "?month=" + state.filterMonth : "")),
+    api("/stats" + (state.filterMonth ? "?month=" + state.filterMonth : "")),
+  ]);
+  state.expenses = expenses;
+  state.stats = stats;
+  renderAll();
+});
+
+$("#exp-filter-clear").addEventListener("click", async () => {
+  state.filterMonth = null;
+  $("#exp-filter-month").value = "";
+  const [expenses, stats] = await Promise.all([api("/expenses"), api("/stats")]);
+  state.expenses = expenses;
+  state.stats = stats;
+  renderAll();
+});
+
+/* ---------- Réglages ---------- */
+function renderSettings() {
+  // Membres
+  const mList = $("#member-list");
+  mList.innerHTML = state.members.length
+    ? state.members.map((m) => `
+      <li><span><span class="dot" style="background:${m.color}"></span>${escapeHtml(m.name)}</span>
+      <button class="danger" data-mdel="${m.id}">✕</button></li>`).join("")
+    : '<li class="muted">Aucun membre.</li>';
+  mList.querySelectorAll("[data-mdel]").forEach((b) => b.addEventListener("click", async () => {
+    if (!confirm("Supprimer ce membre ?")) return;
+    await api("/members/" + b.dataset.mdel, { method: "DELETE" });
+    await loadAll();
+  }));
+
+  // Comptes (owner select)
+  const ownerSel = $("#account-owner");
+  ownerSel.innerHTML = '<option value="">— joint —</option>' +
+    state.members.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join("");
+  const aList = $("#account-list");
+  aList.innerHTML = state.accounts.length
+    ? state.accounts.map((a) => {
+        const owner = state.members.find((m) => m.id === a.owner_id);
+        return `<li><span>🏦 ${escapeHtml(a.name)} <span class="badge">${a.type === "perso" && owner ? "perso " + escapeHtml(owner.name) : "joint"}</span></span>
+        <button class="danger" data-adel="${a.id}">✕</button></li>`;
+      }).join("")
+    : '<li class="muted">Aucun compte.</li>';
+  aList.querySelectorAll("[data-adel]").forEach((b) => b.addEventListener("click", async () => {
+    if (!confirm("Supprimer ce compte ?")) return;
+    await api("/accounts/" + b.dataset.adel, { method: "DELETE" });
+    await loadAll();
+  }));
+
+  // Catégories
+  const cList = $("#category-list");
+  cList.innerHTML = state.categories.length
+    ? state.categories.map((c) => `
+      <li><span><span class="icon">${c.icon}</span>${escapeHtml(c.name)}</span>
+      <button class="danger" data-cdel="${c.id}">✕</button></li>`).join("")
+    : '<li class="muted">Aucune catégorie.</li>';
+  cList.querySelectorAll("[data-cdel]").forEach((b) => b.addEventListener("click", async () => {
+    if (!confirm("Supprimer cette catégorie ?")) return;
+    await api("/categories/" + b.dataset.cdel, { method: "DELETE" });
+    await loadAll();
+  }));
+}
+
+$("#member-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  try {
+    await api("/members", { method: "POST", body: JSON.stringify({
+      name: $("#member-name").value.trim(), color: $("#member-color").value,
+    })});
+    ev.target.reset();
+    await loadAll();
+  } catch (err) { alert("Erreur : " + err.message); }
+});
+
+$("#account-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  try {
+    await api("/accounts", { method: "POST", body: JSON.stringify({
+      name: $("#account-name").value.trim(),
+      owner_id: $("#account-owner").value ? parseInt($("#account-owner").value) : null,
+      type: $("#account-owner").value ? "perso" : "joint",
+    })});
+    ev.target.reset();
+    await loadAll();
+  } catch (err) { alert("Erreur : " + err.message); }
+});
+
+$("#category-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  try {
+    await api("/categories", { method: "POST", body: JSON.stringify({
+      name: $("#category-name").value.trim(),
+      icon: $("#category-icon").value || "🛒",
+      color: $("#category-color").value,
+    })});
+    ev.target.reset();
+    await loadAll();
+  } catch (err) { alert("Erreur : " + err.message); }
+});
+
+/* ---------- Utils ---------- */
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+/* Seed : catégories par défaut au premier lancement si aucune */
+async function seedDefaults() {
+  if (state.categories.length === 0) {
+    const defaults = [
+      ["Courses", "🛒", "#35c07a"], ["Énergie", "⚡", "#f7b731"],
+      ["Internet / Tel", "📶", "#4f8ef7"], ["Logement", "🏠", "#a55eea"],
+      ["Transport", "🚗", "#45aaf2"], ["Resto / Sorties", "🍽️", "#ef5b6d"],
+      ["Santé", "💊", "#20bf6b"], ["Animaux", "🐾", "#fd9644"],
+    ];
+    for (const [name, icon, color] of defaults) {
+      try { await api("/categories", { method: "POST", body: JSON.stringify({ name, icon, color }) }); } catch (e) {}
+    }
+  }
+}
+
+(async () => {
+  $("#exp-date").value = new Date().toISOString().slice(0, 10);
+  await loadAll();
+  await seedDefaults();
+  await loadAll();
+})().catch((e) => {
+  $("#footer-status").textContent = "Erreur : " + e.message;
+  console.error(e);
+});
