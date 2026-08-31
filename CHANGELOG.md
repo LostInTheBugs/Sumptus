@@ -2,6 +2,16 @@
 
 All notable changes to DepensesMaison are documented in this file.
 
+## [2026.08.002] — 2026-08-31
+
+### Added
+- Dedicated "Add expense" page as the default view (form moved out of the list)
+- Global default split settings (equal or custom percentages per member), applied to new expenses and overridable per expense
+
+### Changed
+- Removed the account field from the expense form (account = payer's own)
+- App renamed to "Dépenses du foyer"
+
 ## [2026.08.001] — 2026-08-31
 
 ### Added

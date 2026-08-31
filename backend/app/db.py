@@ -55,6 +55,12 @@ CREATE TABLE IF NOT EXISTS expense_shares (
     amount REAL NOT NULL,
     UNIQUE (expense_id, member_id)
 );
+
+-- Réglages globaux (clé-valeur)
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 """
 
 

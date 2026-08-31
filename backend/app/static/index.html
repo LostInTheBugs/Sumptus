@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DepensesMaison</title>
+<title>Dépenses du foyer</title>
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
 <header>
-  <h1>🏠 DepensesMaison</h1>
+  <h1>🏠 Dépenses du foyer</h1>
   <nav>
     <button class="tab active" data-tab="add">➕ Ajouter</button>
     <button class="tab" data-tab="dashboard">📊 Tableau de bord</button>
@@ -29,7 +29,6 @@
           <label>Montant (€) <input type="number" id="exp-amount" step="0.01" min="0.01" placeholder="42,50" required></label>
           <label>Catégorie <select id="exp-category"></select></label>
           <label>Payé par <select id="exp-paidby"></select></label>
-          <label>Compte <select id="exp-account"></select></label>
           <label>Répartition
             <select id="exp-split">
               <option value="equal">Égal entre tous</option>
@@ -81,6 +80,22 @@
 
   <!-- ===== Réglages ===== -->
   <section id="tab-settings" class="tabpage">
+    <div class="panel">
+      <h2>⚖️ Répartition par défaut</h2>
+      <p class="muted" style="margin-bottom:10px">Appliquée aux nouvelles dépenses — modifiable à chaque saisie.</p>
+      <label style="max-width:260px">Mode de répartition
+        <select id="settings-split-mode">
+          <option value="equal">Égal entre tous</option>
+          <option value="custom">Personnalisée (en %)</option>
+        </select>
+      </label>
+      <div id="settings-shares" class="hidden" style="margin-top:12px">
+        <h3 style="font-size:13px;margin-bottom:8px;color:var(--muted)">Parts par membre (total = 100 %)</h3>
+        <div id="settings-shares-inputs" style="display:flex;flex-direction:column;gap:8px;max-width:320px"></div>
+        <p id="settings-shares-total" class="muted" style="margin-top:8px"></p>
+      </div>
+      <button id="settings-save" class="primary" style="margin-top:12px">Enregistrer</button>
+    </div>
     <div class="two-col">
       <div class="panel">
         <h2>👥 Membres</h2>

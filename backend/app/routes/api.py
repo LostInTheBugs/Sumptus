@@ -1,4 +1,5 @@
 """Routes API — membres, comptes, catégories, dépenses, balance, stats."""
+import json
 import sqlite3
 from datetime import date, datetime
 
@@ -32,6 +33,16 @@ class CategoryIn(BaseModel):
 class ShareIn(BaseModel):
     member_id: int
     amount: float = Field(gt=0)
+
+
+class DefaultShareIn(BaseModel):
+    member_id: int
+    percent: float = Field(gt=0)
+
+
+class SettingsIn(BaseModel):
+    default_split_mode: str = "equal"  # equal | custom
+    default_shares: list[DefaultShareIn] | None = None
 
 
 class ExpenseIn(BaseModel):
@@ -296,6 +307,47 @@ def balance():
             if ccred["balance"] < 0.01:
                 j += 1
         return {"members": out, "debts": debts}
+
+
+# ---------- Réglages globaux ----------
+
+def _get_setting(c, key: str, default: str = "") -> str:
+    row = c.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+    return row["value"] if row else default
+
+
+@router.get("/settings")
+def get_settings():
+    """Répartition par défaut : mode (equal|custom) + parts en % si custom."""
+    with get_conn() as c:
+        mode = _get_setting(c, "default_split_mode", "equal")
+        shares_raw = _get_setting(c, "default_shares", "[]")
+        try:
+            shares = json.loads(shares_raw)
+        except json.JSONDecodeError:
+            shares = []
+    return {"default_split_mode": mode, "default_shares": shares}
+
+
+@router.put("/settings")
+def update_settings(body: SettingsIn):
+    if body.default_split_mode not in ("equal", "custom"):
+        raise HTTPException(422, "default_split_mode doit être equal ou custom")
+    shares = []
+    if body.default_split_mode == "custom":
+        if not body.default_shares:
+            raise HTTPException(422, "default_split_mode=custom nécessite default_shares")
+        total = sum(s.percent for s in body.default_shares)
+        if abs(total - 100.0) > 0.01:
+            raise HTTPException(422, f"La somme des pourcentages doit faire 100 (actuel : {total})")
+        shares = [{"member_id": s.member_id, "percent": s.percent} for s in body.default_shares]
+    with get_conn() as c:
+        c.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+                  ("default_split_mode", body.default_split_mode))
+        c.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+                  ("default_shares", json.dumps(shares)))
+        c.commit()
+    return {"default_split_mode": body.default_split_mode, "default_shares": shares}
 
 
 # ---------- Stats ----------

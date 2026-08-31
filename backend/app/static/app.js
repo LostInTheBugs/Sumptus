@@ -10,6 +10,7 @@ const state = {
   expenses: [],
   balance: null,
   stats: null,
+  settings: { default_split_mode: "equal", default_shares: [] },
   filterMonth: null,
   editingExpense: null,
 };
@@ -47,9 +48,9 @@ document.querySelectorAll(".tab").forEach((btn) => {
 
 /* ---------- Chargement global ---------- */
 async function loadAll() {
-  const [members, accounts, categories, expenses, balance, stats] = await Promise.all([
+  const [members, accounts, categories, expenses, balance, stats, settings] = await Promise.all([
     api("/members"), api("/accounts"), api("/categories"), api("/expenses"),
-    api("/balance"), api("/stats"),
+    api("/balance"), api("/stats"), api("/settings"),
   ]);
   state.members = members;
   state.accounts = accounts;
@@ -57,6 +58,7 @@ async function loadAll() {
   state.expenses = expenses;
   state.balance = balance;
   state.stats = stats;
+  state.settings = settings;
   renderAll();
 }
 
@@ -153,12 +155,6 @@ function renderExpenses() {
   paySel.innerHTML = state.members.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join("");
   paySel.value = payVal;
 
-  const accSel = $("#exp-account");
-  const accVal = keep(accSel);
-  accSel.innerHTML = '<option value="">— compte —</option>' +
-    state.accounts.map((a) => `<option value="${a.id}">${escapeHtml(a.name)}</option>`).join("");
-  accSel.value = accVal;
-
   renderSplitInputs();
 
   // Filtre mois
@@ -199,11 +195,19 @@ function renderSplitInputs() {
   $("#split-editor").classList.toggle("hidden", mode !== "custom");
   if (mode !== "custom") return;
   const div = $("#split-inputs");
-  div.innerHTML = state.members.map((m) => `
+  const amount = parseFloat($("#exp-amount").value) || 0;
+  const defaults = (state.settings?.default_shares || []).filter((s) =>
+    state.members.some((m) => m.id === s.member_id));
+  const hasDefaults = defaults.length > 0 && state.settings.default_split_mode === "custom";
+  div.innerHTML = state.members.map((m) => {
+    const d = hasDefaults ? defaults.find((s) => s.member_id === m.id) : null;
+    const val = d ? ((d.percent / 100) * amount).toFixed(2) : "";
+    return `
     <div class="row">
       <span style="width:140px"><span class="dot" style="background:${m.color}"></span>${escapeHtml(m.name)}</span>
-      <input type="number" step="0.01" min="0" data-member="${m.id}" placeholder="0,00" style="width:140px">
-    </div>`).join("");
+      <input type="number" step="0.01" min="0" data-member="${m.id}" placeholder="0,00" style="width:140px" value="${val}">
+    </div>`;
+  }).join("");
   div.querySelectorAll("input").forEach((i) => i.addEventListener("input", updateSplitTotal));
   updateSplitTotal();
 }
@@ -217,7 +221,21 @@ function updateSplitTotal() {
 }
 
 $("#exp-split").addEventListener("change", renderSplitInputs);
-$("#exp-amount").addEventListener("input", () => { if ($("#exp-split").value === "custom") updateSplitTotal(); });
+$("#exp-amount").addEventListener("input", () => {
+  if ($("#exp-split").value === "custom") {
+    // Recalcule les parts par défaut proportionnellement au montant
+    const defaults = (state.settings?.default_shares || []).filter((s) =>
+      state.members.some((m) => m.id === s.member_id));
+    if (defaults.length > 0 && state.settings.default_split_mode === "custom") {
+      const amount = parseFloat($("#exp-amount").value) || 0;
+      $("#split-inputs").querySelectorAll("input").forEach((i) => {
+        const d = defaults.find((s) => s.member_id === parseInt(i.dataset.member));
+        i.value = d ? ((d.percent / 100) * amount).toFixed(2) : "";
+      });
+    }
+    updateSplitTotal();
+  }
+});
 
 $("#expense-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
@@ -227,7 +245,7 @@ $("#expense-form").addEventListener("submit", async (ev) => {
     amount: parseFloat($("#exp-amount").value),
     category_id: $("#exp-category").value ? parseInt($("#exp-category").value) : null,
     paid_by: parseInt($("#exp-paidby").value),
-    account_id: $("#exp-account").value ? parseInt($("#exp-account").value) : null,
+    account_id: null,
     split_mode: $("#exp-split").value,
   };
   if (body.split_mode === "custom") {
@@ -241,6 +259,9 @@ $("#expense-form").addEventListener("submit", async (ev) => {
     await api("/expenses", { method: "POST", body: JSON.stringify(body) });
     ev.target.reset();
     $("#exp-date").value = new Date().toISOString().slice(0, 10);
+    // Réapplique la répartition par défaut après reset
+    $("#exp-split").value = state.settings?.default_split_mode || "equal";
+    renderSplitInputs();
     await loadAll();
   } catch (err) { alert("Erreur : " + err.message); }
 });
@@ -267,6 +288,24 @@ $("#exp-filter-clear").addEventListener("click", async () => {
 
 /* ---------- Réglages ---------- */
 function renderSettings() {
+  // Répartition par défaut
+  const modeSel = $("#settings-split-mode");
+  modeSel.value = state.settings?.default_split_mode || "equal";
+  $("#settings-shares").classList.toggle("hidden", modeSel.value !== "custom");
+  const shareDiv = $("#settings-shares-inputs");
+  const defs = state.settings?.default_shares || [];
+  shareDiv.innerHTML = state.members.map((m) => {
+    const d = defs.find((s) => s.member_id === m.id);
+    return `
+    <div class="row">
+      <span style="width:140px"><span class="dot" style="background:${m.color}"></span>${escapeHtml(m.name)}</span>
+      <input type="number" step="0.5" min="0" max="100" data-member="${m.id}" placeholder="%" style="width:100px" value="${d ? d.percent : ""}">
+      <span class="muted">%</span>
+    </div>`;
+  }).join("");
+  shareDiv.querySelectorAll("input").forEach((i) => i.addEventListener("input", updateSettingsSharesTotal));
+  updateSettingsSharesTotal();
+
   // Membres
   const mList = $("#member-list");
   mList.innerHTML = state.members.length
@@ -311,6 +350,33 @@ function renderSettings() {
     await loadAll();
   }));
 }
+
+function updateSettingsSharesTotal() {
+  const total = [...$("#settings-shares-inputs").querySelectorAll("input")].reduce((s, i) => s + (parseFloat(i.value) || 0), 0);
+  const el = $("#settings-shares-total");
+  el.textContent = `Total : ${total} %`;
+  el.style.color = Math.abs(total - 100) < 0.01 ? "var(--green)" : "var(--red)";
+}
+
+$("#settings-split-mode").addEventListener("change", () => {
+  $("#settings-shares").classList.toggle("hidden", $("#settings-split-mode").value !== "custom");
+});
+
+$("#settings-save").addEventListener("click", async () => {
+  const mode = $("#settings-split-mode").value;
+  const shares = [...$("#settings-shares-inputs").querySelectorAll("input")].map((i) => ({
+    member_id: parseInt(i.dataset.member), percent: parseFloat(i.value) || 0,
+  })).filter((s) => s.percent > 0);
+  try {
+    await api("/settings", { method: "PUT", body: JSON.stringify({
+      default_split_mode: mode, default_shares: mode === "custom" ? shares : [],
+    })});
+    state.settings = await api("/settings");
+    renderSettings();
+    renderSplitInputs();
+    alert("Répartition par défaut enregistrée ✅");
+  } catch (err) { alert("Erreur : " + err.message); }
+});
 
 $("#member-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
@@ -375,6 +441,9 @@ async function seedDefaults() {
   await loadAll();
   await seedDefaults();
   await loadAll();
+  // Applique la répartition par défaut au formulaire au chargement
+  $("#exp-split").value = state.settings?.default_split_mode || "equal";
+  renderSplitInputs();
 })().catch((e) => {
   $("#footer-status").textContent = "Erreur : " + e.message;
   console.error(e);

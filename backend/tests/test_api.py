@@ -178,3 +178,39 @@ def test_accounts(client):
     accs = client.get("/api/accounts").json()
     assert len(accs) == 2
     assert client.post("/api/accounts", json={"name": "Compte joint"}).status_code == 409
+
+
+def test_settings_default_equal(client):
+    s = client.get("/api/settings").json()
+    assert s["default_split_mode"] == "equal"
+    assert s["default_shares"] == []
+
+
+def test_settings_custom(client):
+    f = _add_member(client, "Fred")
+    s = _add_member(client, "Sophie")
+    r = client.put("/api/settings", json={
+        "default_split_mode": "custom",
+        "default_shares": [{"member_id": f["id"], "percent": 60.0},
+                           {"member_id": s["id"], "percent": 40.0}],
+    })
+    assert r.status_code == 200, r.text
+    got = client.get("/api/settings").json()
+    assert got["default_split_mode"] == "custom"
+    assert {x["member_id"]: x["percent"] for x in got["default_shares"]} == {f["id"]: 60.0, s["id"]: 40.0}
+
+
+def test_settings_custom_bad_total(client):
+    f = _add_member(client, "Fred")
+    s = _add_member(client, "Sophie")
+    r = client.put("/api/settings", json={
+        "default_split_mode": "custom",
+        "default_shares": [{"member_id": f["id"], "percent": 50.0},
+                           {"member_id": s["id"], "percent": 30.0}],
+    })
+    assert r.status_code == 422
+
+
+def test_settings_custom_without_shares(client):
+    r = client.put("/api/settings", json={"default_split_mode": "custom"})
+    assert r.status_code == 422

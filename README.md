@@ -1,12 +1,13 @@
-# DepensesMaison
+# Dépenses du foyer (DepensesMaison)
 
-Small self-hosted web app to track household expenses: who paid what (with which account), the balance between members (who owes whom), and where the money goes (categories, monthly totals).
+Small self-hosted web app to track household expenses: who paid what, the balance between members (who owes whom), and where the money goes (categories, monthly totals).
 
 ## Features
 
-- **Expenses** — date, label, amount, category, paid by (member), account (joint/personal), split equal or custom
+- **Expenses** — date, label, amount, category, paid by (member), split equal or custom
 - **Balance** — per-member paid vs owed, net debt settlement (who owes whom, how much)
 - **Stats** — totals, per-category breakdown, per-month chart
+- **Default split** — configure the default repartition (equal or custom percentages) in settings, overridable per expense
 - **Filtering** — by month and category
 - **SQLite** — zero external dependencies, data stays on your LAN
 
