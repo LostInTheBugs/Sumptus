@@ -402,6 +402,7 @@ function startEditExpense(e) {
   paySel.innerHTML = state.members.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join("");
   $("#edit-date").value = e.date;
   $("#edit-label").value = e.label;
+  $("#edit-description").value = e.description || "";
   $("#edit-amount").value = e.amount;
   $("#edit-category").value = e.category_id ?? "";
   $("#edit-paidby").value = e.paid_by;
@@ -457,6 +458,7 @@ $("#edit-expense-form").addEventListener("submit", async (ev) => {
   const body = {
     date: $("#edit-date").value,
     label: $("#edit-label").value.trim(),
+    description: $("#edit-description").value.trim(),
     amount: parseFloat($("#edit-amount").value),
     category_id: $("#edit-category").value ? parseInt($("#edit-category").value) : null,
     paid_by: parseInt($("#edit-paidby").value),
@@ -535,6 +537,7 @@ $("#expense-form").addEventListener("submit", async (ev) => {
   const body = {
     date: $("#exp-date").value || new Date().toISOString().slice(0, 10),
     label: $("#exp-label").value.trim(),
+    description: $("#exp-description").value.trim(),
     amount: parseFloat($("#exp-amount").value),
     category_id: $("#exp-category").value ? parseInt($("#exp-category").value) : null,
     paid_by: parseInt($("#exp-paidby").value),

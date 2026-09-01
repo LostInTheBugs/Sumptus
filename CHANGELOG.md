@@ -2,6 +2,14 @@
 
 All notable changes to DepensesMaison are documented in this file.
 
+## [2026.09.004] — 2026-09-01
+
+### Added
+- Optional `description` field on expenses (add + edit forms, stored in DB, not shown in the list), `PUT/POST /api/expenses` support it
+
+### Changed
+- Amazon expenses: label normalized to "Amazon", detail text moved to description (e.g. "Amazon: café nespresso" → label "Amazon", description "café nespresso")
+
 ## [2026.09.003] — 2026-09-01
 
 ### Changed

@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS expenses (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     date TEXT NOT NULL,
     label TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
     amount REAL NOT NULL,
     category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
     paid_by INTEGER NOT NULL REFERENCES members(id) ON DELETE RESTRICT,
@@ -68,6 +69,10 @@ def init_db() -> None:
     conn = get_conn()
     try:
         conn.executescript(SCHEMA)
+        # Migration : colonne description sur les DB existantes
+        cols = [r["name"] for r in conn.execute("PRAGMA table_info(expenses)").fetchall()]
+        if "description" not in cols:
+            conn.execute("ALTER TABLE expenses ADD COLUMN description TEXT NOT NULL DEFAULT ''")
         conn.commit()
     finally:
         conn.close()

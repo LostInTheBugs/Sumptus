@@ -265,6 +265,29 @@ def test_stats_analytics(client):
         "2025-01": 100.0, "2025-02": 50.0, "2026-03": 200.0}
 
 
+def test_expense_description(client):
+    f = _add_member(client, "Fred")
+    c = _add_cat(client, "Courses")
+    r = client.post("/api/expenses", json={
+        "date": "2026-08-01", "label": "Amazon", "description": "café nespresso",
+        "amount": 30.0, "category_id": c["id"], "paid_by": f["id"], "split_mode": "equal"})
+    assert r.status_code == 200, r.text
+    assert r.json()["description"] == "café nespresso"
+    eid = r.json()["id"]
+    # sans description -> ""
+    r2 = client.post("/api/expenses", json={
+        "date": "2026-08-02", "label": "Boulangerie", "amount": 2.0,
+        "category_id": c["id"], "paid_by": f["id"], "split_mode": "equal"})
+    assert r2.status_code == 200, r2.text
+    assert r2.json()["description"] == ""
+    # PUT modifie la description
+    r3 = client.put(f"/api/expenses/{eid}", json={
+        "date": "2026-08-01", "label": "Amazon", "description": "piles cr2032",
+        "amount": 30.0, "category_id": c["id"], "paid_by": f["id"], "split_mode": "equal"})
+    assert r3.status_code == 200, r3.text
+    assert r3.json()["description"] == "piles cr2032"
+
+
 def test_expense_update(client):
     f = _add_member(client, "Fred")
     s = _add_member(client, "Sophie")

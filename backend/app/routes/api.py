@@ -48,6 +48,7 @@ class SettingsIn(BaseModel):
 class ExpenseIn(BaseModel):
     date: str
     label: str = Field(min_length=1, max_length=200)
+    description: str = Field(default="", max_length=500)
     amount: float = Field(gt=0)
     category_id: int | None = None
     paid_by: int
@@ -264,10 +265,10 @@ def create_expense(body: ExpenseIn):
     _validate_date(body.date)
     with get_conn() as c:
         cur = c.execute("""
-            INSERT INTO expenses (date, label, amount, category_id, paid_by, account_id, split_mode)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-        """, (body.date, body.label.strip(), body.amount, body.category_id, body.paid_by,
-              body.account_id, body.split_mode))
+            INSERT INTO expenses (date, label, description, amount, category_id, paid_by, account_id, split_mode)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (body.date, body.label.strip(), body.description.strip(), body.amount, body.category_id,
+              body.paid_by, body.account_id, body.split_mode))
         eid = cur.lastrowid
         if body.split_mode == "custom":
             if not body.shares:
@@ -297,10 +298,10 @@ def update_expense(eid: int, body: ExpenseIn):
     _validate_date(body.date)
     with get_conn() as c:
         cur = c.execute("""
-            UPDATE expenses SET date=?, label=?, amount=?, category_id=?, paid_by=?, account_id=?, split_mode=?
+            UPDATE expenses SET date=?, label=?, description=?, amount=?, category_id=?, paid_by=?, account_id=?, split_mode=?
             WHERE id=?
-        """, (body.date, body.label.strip(), body.amount, body.category_id, body.paid_by,
-              body.account_id, body.split_mode, eid))
+        """, (body.date, body.label.strip(), body.description.strip(), body.amount, body.category_id,
+              body.paid_by, body.account_id, body.split_mode, eid))
         if cur.rowcount == 0:
             raise HTTPException(404, "Dépense introuvable")
         # remplace les parts (equal recalculé, custom repris tel quel)

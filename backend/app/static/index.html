@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Dépenses du foyer</title>
-<link rel="stylesheet" href="/static/style.css?v=2026.09.003">
+<link rel="stylesheet" href="/static/style.css?v=2026.09.004">
 </head>
 <body>
 <header>
@@ -27,6 +27,7 @@
         <div class="form-grid">
           <label>Date <input type="date" id="exp-date" required></label>
           <label>Libellé <input type="text" id="exp-label" placeholder="Courses Leclerc…" required></label>
+          <label>Description <input type="text" id="exp-description" placeholder="Détail (facultatif)"></label>
           <label>Montant (€) <input type="number" id="exp-amount" step="0.01" min="0.01" placeholder="42,50" required></label>
           <label>Catégorie <select id="exp-category"></select></label>
           <label>Payé par <select id="exp-paidby"></select></label>
@@ -176,6 +177,7 @@
       <div class="form-grid">
         <label>Date <input type="date" id="edit-date" required></label>
         <label>Libellé <input type="text" id="edit-label" required></label>
+        <label>Description <input type="text" id="edit-description" placeholder="Détail (facultatif)"></label>
         <label>Montant (€) <input type="number" id="edit-amount" step="0.01" min="0.01" required></label>
         <label>Catégorie <select id="edit-category"></select></label>
         <label>Payé par <select id="edit-paidby"></select></label>
@@ -199,7 +201,7 @@
   </div>
 </div>
 
-<script src="/static/vendor/chart.umd.min.js?v=2026.09.003"></script>
-<script src="/static/app.js?v=2026.09.003"></script>
+<script src="/static/vendor/chart.umd.min.js?v=2026.09.004"></script>
+<script src="/static/app.js?v=2026.09.004"></script>
 </body>
 </html>
