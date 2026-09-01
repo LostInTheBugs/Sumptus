@@ -125,6 +125,15 @@ form .primary { align-self: end; }
 
 footer { text-align: center; color: var(--muted); font-size: 12px; padding: 14px; }
 
+/* Segmented control */
+.seg { display: inline-flex; gap: 2px; background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 2px; }
+.seg button { border: none; background: transparent; padding: 5px 12px; font-size: 12px; border-radius: 6px; color: var(--muted); }
+.seg button.active { background: var(--accent); color: white; }
+
+/* Tableau des libellés */
+.label-scroll { max-height: 420px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+.label-scroll th { position: sticky; top: 0; background: var(--panel); z-index: 1; }
+
 /* Graphiques */
 .chart-box { position: relative; width: 100%; min-height: 300px; margin-top: 10px; }
 .chart-box canvas { max-height: 320px; }

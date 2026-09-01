@@ -2,6 +2,12 @@
 
 All notable changes to DepensesMaison are documented in this file.
 
+## [2026.09.001] — 2026-09-01
+
+### Added
+- Dashboard "Par mois" now offers two views (toggle): a yearly table (one row per year with total, count and year-over-year evolution) and grouped bar chart (12 months on the X axis, one bar per year)
+- New "Par libellé" panel on the dashboard: total spent per label, per year, with live search filter (`/api/stats/labels` endpoint)
+
 ## [2026.08.004] — 2026-08-31
 
 ### Added

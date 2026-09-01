@@ -13,6 +13,9 @@ const state = {
   settings: { default_split_mode: "equal", default_shares: [] },
   filterMonth: null,
   editingExpense: null,
+  labels: [],
+  dashView: "years",
+  dashLabelFilter: "",
 };
 
 const fmtEUR = (v) =>
@@ -49,9 +52,9 @@ document.querySelectorAll(".tab").forEach((btn) => {
 
 /* ---------- Chargement global ---------- */
 async function loadAll() {
-  const [members, accounts, categories, expenses, balance, stats, settings] = await Promise.all([
+  const [members, accounts, categories, expenses, balance, stats, settings, labels] = await Promise.all([
     api("/members"), api("/accounts"), api("/categories"), api("/expenses"),
-    api("/balance"), api("/stats"), api("/settings"),
+    api("/balance"), api("/stats"), api("/settings"), api("/stats/labels"),
   ]);
   state.members = members;
   state.accounts = accounts;
@@ -60,6 +63,7 @@ async function loadAll() {
   state.balance = balance;
   state.stats = stats;
   state.settings = settings;
+  state.labels = labels;
   renderAll();
 }
 
@@ -128,17 +132,102 @@ function renderDashboard() {
       </div>`).join("");
   }
 
-  // Par mois
+  // Par mois : 2 vues au choix (année par ligne / barres groupées par année)
+  renderDashMonths(s);
+  renderDashLabels();
+}
+
+/* ---------- Dashboard : Par mois (années / mois) ---------- */
+let dashMonthlyChart = null;
+
+function renderDashMonths(s) {
   const months = s.by_month || [];
-  const max = Math.max(1, ...months.map((m) => m.total));
-  $("#dash-months").innerHTML = months.length
-    ? `<div class="month-bars">${months.map((m) => `
-        <div class="month-bar">
-          <span class="v">${fmtEUR(m.total)}</span>
-          <div class="bar" style="height:${(m.total / max) * 100}%"></div>
-          <span class="m">${m.month.slice(0, 7)}</span>
-        </div>`).join("")}</div>`
-    : '<p class="muted">Aucune donnée.</p>';
+  const byYear = {};
+  months.forEach((m) => {
+    const y = m.month.slice(0, 4);
+    (byYear[y] = byYear[y] || { total: 0, n: 0 }).total += m.total;
+    byYear[y].n += m.n;
+  });
+  const years = Object.keys(byYear).sort();
+  const view = state.dashView;
+  $("#dash-years").classList.toggle("hidden", view !== "years");
+  $("#dash-month-chart").classList.toggle("hidden", view !== "months");
+
+  // Vue 1 : 1 ligne = 1 an
+  const yearsEl = $("#dash-years");
+  if (!years.length) {
+    yearsEl.innerHTML = '<p class="muted">Aucune donnée.</p>';
+  } else {
+    yearsEl.innerHTML = `<table>
+      <thead><tr><th>Année</th><th class="num">Dépensé</th><th class="num">Nb</th><th class="num">Évolution</th></tr></thead>
+      <tbody>${years.map((y, i) => {
+        const d = byYear[y];
+        const prev = i > 0 ? byYear[years[i - 1]].total : null;
+        const evol = prev ? ((d.total - prev) / prev) * 100 : null;
+        return `<tr>
+          <td><b>${y}</b></td>
+          <td class="num">${fmtEUR(d.total)}</td>
+          <td class="num">${d.n}</td>
+          <td class="num">${evol === null ? '<span class="muted">—</span>'
+            : `<span class="${evol >= 0 ? "debt-bad" : "debt-ok"}">${evol >= 0 ? "+" : ""}${evol.toFixed(1)} %</span>`}</td>
+        </tr>`;
+      }).join("")}</tbody></table>`;
+  }
+
+  // Vue 2 : barres groupées — 12 mois en abscisse, une barre par année
+  if (view === "months") {
+    const palette = ["#4f8ef7", "#35c07a", "#f7b731", "#ef5b6d", "#a55eea", "#fd9644", "#20bf6b", "#45aaf2"];
+    const MONTHS_FR = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Aoû", "Sep", "Oct", "Nov", "Déc"];
+    const byMonth = {};
+    months.forEach((m) => { byMonth[m.month] = m.total; });
+    dashMonthlyChart?.destroy();
+    dashMonthlyChart = new Chart($("#chart-dash-monthly"), {
+      type: "bar",
+      data: {
+        labels: MONTHS_FR,
+        datasets: years.map((yr, i) => ({
+          label: yr,
+          data: MONTHS_FR.map((_, mi) => byMonth[`${yr}-${String(mi + 1).padStart(2, "0")}`] ?? 0),
+          backgroundColor: palette[i % palette.length], borderRadius: 4, maxBarThickness: 34,
+        })),
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          legend: { labels: { color: "#8fa3bf", font: { size: 12 } } },
+          tooltip: { backgroundColor: "#1d2a40", titleColor: "#e8eef7", bodyColor: "#e8eef7",
+                     borderColor: "#2c3e60", borderWidth: 1,
+                     callbacks: { label: (ctx) => ` ${ctx.parsed.y} €` } },
+        },
+        scales: {
+          x: { ticks: { color: "#8fa3bf" }, grid: { color: "#1d2a40" } },
+          y: { ticks: { color: "#8fa3bf", callback: (v) => v + " €" }, grid: { color: "#1d2a40" } },
+        },
+      },
+    });
+  }
+}
+
+/* ---------- Dashboard : Par libellé ---------- */
+function renderDashLabels() {
+  const el = $("#dash-labels");
+  const labels = state.labels || [];
+  if (!labels.length) {
+    el.innerHTML = '<p class="muted">Aucune dépense.</p>';
+    return;
+  }
+  const years = [...new Set(labels.flatMap((l) => Object.keys(l.years)))].sort();
+  const q = (state.dashLabelFilter || "").toLowerCase();
+  const rows = labels.filter((l) => !q || l.label.toLowerCase().includes(q));
+  el.innerHTML = `<div class="label-scroll"><table>
+    <thead><tr><th>Libellé</th><th class="num">Nb</th><th class="num">Total</th>
+      ${years.map((y) => `<th class="num">${y}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map((l) => `<tr>
+      <td>${escapeHtml(l.label)}</td>
+      <td class="num">${l.count}</td>
+      <td class="num"><b>${fmtEUR(l.total)}</b></td>
+      ${years.map((y) => `<td class="num">${l.years[y] ? fmtEUR(l.years[y]) : '<span class="muted">—</span>'}</td>`).join("")}
+    </tr>`).join("")}</tbody></table></div>`;
 }
 
 /* ---------- Graphiques ---------- */
@@ -591,6 +680,20 @@ $("#category-form").addEventListener("submit", async (ev) => {
     ev.target.reset();
     await loadAll();
   } catch (err) { alert("Erreur : " + err.message); }
+});
+
+/* ---------- Dashboard : toggle Par année / Par mois + filtre libellés ---------- */
+document.querySelectorAll("#dash-month-toggle button").forEach((b) => {
+  b.addEventListener("click", () => {
+    state.dashView = b.dataset.view;
+    document.querySelectorAll("#dash-month-toggle button").forEach((x) =>
+      x.classList.toggle("active", x === b));
+    renderDashMonths(state.stats);
+  });
+});
+$("#label-search").addEventListener("input", (e) => {
+  state.dashLabelFilter = e.target.value;
+  renderDashLabels();
 });
 
 /* ---------- Utils ---------- */

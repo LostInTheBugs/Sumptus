@@ -263,3 +263,28 @@ def test_stats_analytics(client):
     # mensuel
     assert {m["month"]: m["total"] for m in a["by_month"]} == {
         "2025-01": 100.0, "2025-02": 50.0, "2026-03": 200.0}
+
+
+def test_stats_labels(client):
+    f = _add_member(client, "Fred")
+    c = _add_cat(client, "Courses")
+    for date, label, amount in [
+        ("2025-01-10", "Boulangerie", 10.0),
+        ("2025-02-10", "Boulangerie", 5.0),
+        ("2025-03-10", "Kebab", 20.0),
+        ("2026-01-15", "Boulangerie", 15.0),
+    ]:
+        r = client.post("/api/expenses", json={
+            "date": date, "label": label, "amount": amount,
+            "category_id": c["id"], "paid_by": f["id"], "split_mode": "equal"})
+        assert r.status_code == 200, r.text
+    labels = client.get("/api/stats/labels").json()
+    # trié par total décroissant : Boulangerie 30, Kebab 20
+    assert [l["label"] for l in labels] == ["Boulangerie", "Kebab"]
+    b = labels[0]
+    assert b["total"] == 30.0
+    assert b["count"] == 3
+    assert b["years"] == {"2025": 15.0, "2026": 15.0}
+    k = labels[1]
+    assert k["total"] == 20.0
+    assert k["years"] == {"2025": 20.0}

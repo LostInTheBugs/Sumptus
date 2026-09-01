@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Dépenses du foyer</title>
-<link rel="stylesheet" href="/static/style.css?v=2026.08.003">
+<link rel="stylesheet" href="/static/style.css?v=2026.09.001">
 </head>
 <body>
 <header>
@@ -63,8 +63,20 @@
     </div>
 
     <div class="panel">
-      <h2>📈 Par mois</h2>
-      <div id="dash-months"></div>
+      <h2>📈 Par mois
+        <span class="seg" id="dash-month-toggle">
+          <button class="active" data-view="years">📅 Par année</button>
+          <button data-view="months">📊 Par mois</button>
+        </span>
+      </h2>
+      <div id="dash-years"></div>
+      <div id="dash-month-chart" class="chart-box hidden"><canvas id="chart-dash-monthly"></canvas></div>
+    </div>
+
+    <div class="panel">
+      <h2>🏷️ Par libellé <span class="period">(total et par année)</span></h2>
+      <input type="search" id="label-search" placeholder="Filtrer les libellés…" style="max-width:300px;margin-bottom:10px">
+      <div id="dash-labels"></div>
     </div>
   </section>
 
@@ -156,7 +168,7 @@
   <span id="footer-status"></span>
 </footer>
 
-<script src="/static/vendor/chart.umd.min.js?v=2026.08.004"></script>
-<script src="/static/app.js?v=2026.08.004"></script>
+<script src="/static/vendor/chart.umd.min.js?v=2026.09.001"></script>
+<script src="/static/app.js?v=2026.09.001"></script>
 </body>
 </html>

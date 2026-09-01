@@ -426,6 +426,26 @@ def stats_analytics():
     }
 
 
+@router.get("/stats/labels")
+def stats_labels():
+    """Dépenses par libellé : total global + ventilation par année."""
+    with get_conn() as c:
+        rows = c.execute("""
+            SELECT e.label, substr(e.date,1,4) AS year, SUM(e.amount) AS total, COUNT(*) AS n
+            FROM expenses e GROUP BY e.label, year
+        """).fetchall()
+    by_label: dict[str, dict] = {}
+    for r in rows:
+        d = by_label.setdefault(r["label"], {"label": r["label"], "total": 0.0, "count": 0, "years": {}})
+        d["total"] += r["total"]
+        d["count"] += r["n"]
+        d["years"][r["year"]] = round(r["total"], 2)
+    out = sorted(by_label.values(), key=lambda x: -x["total"])
+    for d in out:
+        d["total"] = round(d["total"], 2)
+    return out
+
+
 @router.get("/stats")
 def stats(month: str | None = None):
     """Totaux + répartition par catégorie + par mois. ?month=YYYY-MM filtre la vue détail."""
