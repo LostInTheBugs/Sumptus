@@ -292,6 +292,41 @@ def create_expense(body: ExpenseIn):
         return _expense_full(c, eid)
 
 
+@router.put("/expenses/{eid}")
+def update_expense(eid: int, body: ExpenseIn):
+    _validate_date(body.date)
+    with get_conn() as c:
+        cur = c.execute("""
+            UPDATE expenses SET date=?, label=?, amount=?, category_id=?, paid_by=?, account_id=?, split_mode=?
+            WHERE id=?
+        """, (body.date, body.label.strip(), body.amount, body.category_id, body.paid_by,
+              body.account_id, body.split_mode, eid))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Dépense introuvable")
+        # remplace les parts (equal recalculé, custom repris tel quel)
+        c.execute("DELETE FROM expense_shares WHERE expense_id = ?", (eid,))
+        if body.split_mode == "custom":
+            if not body.shares:
+                raise HTTPException(422, "split_mode=custom nécessite la liste shares")
+            total = 0.0
+            for s in body.shares:
+                c.execute("INSERT INTO expense_shares (expense_id, member_id, amount) VALUES (?, ?, ?)",
+                          (eid, s.member_id, s.amount))
+                total += s.amount
+            if abs(total - body.amount) > 0.01:
+                raise HTTPException(422, "La somme des parts ne correspond pas au montant")
+        else:
+            members = c.execute("SELECT id FROM members ORDER BY id").fetchall()
+            if not members:
+                raise HTTPException(422, "Créez d'abord au moins un membre")
+            part = round(body.amount / len(members), 2)
+            for m in members:
+                c.execute("INSERT INTO expense_shares (expense_id, member_id, amount) VALUES (?, ?, ?)",
+                          (eid, m["id"], part))
+        c.commit()
+        return _expense_full(c, eid)
+
+
 @router.delete("/expenses/{eid}")
 def delete_expense(eid: int):
     with get_conn() as c:

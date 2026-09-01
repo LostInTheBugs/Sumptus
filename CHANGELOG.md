@@ -2,6 +2,14 @@
 
 All notable changes to DepensesMaison are documented in this file.
 
+## [2026.09.002] — 2026-09-01
+
+### Added
+- Edit any expense: ✏️ button in the list loads the expense into the form (date, label, amount, category, payer, custom split), `PUT /api/expenses/{id}` endpoint
+
+### Changed
+- Label "Compte commun" renamed to "Virement" (category Virements)
+
 ## [2026.09.001] — 2026-09-01
 
 ### Added

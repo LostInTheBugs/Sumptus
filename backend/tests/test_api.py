@@ -265,6 +265,50 @@ def test_stats_analytics(client):
         "2025-01": 100.0, "2025-02": 50.0, "2026-03": 200.0}
 
 
+def test_expense_update(client):
+    f = _add_member(client, "Fred")
+    s = _add_member(client, "Sophie")
+    c1 = _add_cat(client, "Courses")
+    c2 = _add_cat(client, "Resto")
+    e = _add_exp(client, "2026-08-01", 50.0, c1, f)
+    # equal -> custom avec nouvelles valeurs
+    r = client.put(f"/api/expenses/{e['id']}", json={
+        "date": "2026-08-02", "label": "Kebab", "amount": 30.0,
+        "category_id": c2["id"], "paid_by": s["id"], "split_mode": "custom",
+        "shares": [{"member_id": f["id"], "amount": 20.0}, {"member_id": s["id"], "amount": 10.0}],
+    })
+    assert r.status_code == 200, r.text
+    up = r.json()
+    assert up["date"] == "2026-08-02"
+    assert up["label"] == "Kebab"
+    assert up["amount"] == 30.0
+    assert up["category_name"] == "Resto"
+    assert up["paid_by_name"] == "Sophie"
+    assert up["split_mode"] == "custom"
+    assert {sh["member_id"]: sh["amount"] for sh in up["shares"]} == {f["id"]: 20.0, s["id"]: 10.0}
+    # custom -> equal (parts recalculées)
+    r = client.put(f"/api/expenses/{e['id']}", json={
+        "date": "2026-08-02", "label": "Kebab", "amount": 40.0,
+        "category_id": c2["id"], "paid_by": s["id"], "split_mode": "equal"})
+    assert r.status_code == 200, r.text
+    assert r.json()["split_mode"] == "equal"
+    assert all(abs(sh["amount"] - 20.0) < 0.01 for sh in r.json()["shares"])
+    # 404
+    r = client.put("/api/expenses/999", json={
+        "date": "2026-08-02", "label": "X", "amount": 1.0,
+        "paid_by": f["id"], "split_mode": "equal"})
+    assert r.status_code == 404
+    # parts invalides -> 422, données inchangées
+    r = client.put(f"/api/expenses/{e['id']}", json={
+        "date": "2026-08-02", "label": "X", "amount": 40.0,
+        "paid_by": s["id"], "split_mode": "custom",
+        "shares": [{"member_id": f["id"], "amount": 5.0}]})
+    assert r.status_code == 422
+    still = [x for x in client.get("/api/expenses").json() if x["id"] == e["id"]][0]
+    assert still["label"] == "Kebab" and still["amount"] == 40.0
+    assert still["split_mode"] == "equal"
+
+
 def test_stats_labels(client):
     f = _add_member(client, "Fred")
     c = _add_cat(client, "Courses")

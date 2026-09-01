@@ -371,7 +371,10 @@ function renderExpenses() {
         <td>${e.category_name ? `${e.category_icon} ${escapeHtml(e.category_name)}` : '<span class="muted">—</span>'}</td>
         <td>${escapeHtml(e.paid_by_name)}</td>
         <td class="num"><b>${fmtEUR(e.amount)}</b></td>
-        <td class="row-actions"><button class="danger" data-del="${e.id}" title="Supprimer">✕</button></td>
+        <td class="row-actions">
+          <button class="small" data-edit="${e.id}" title="Modifier">✏️</button>
+          <button class="danger" data-del="${e.id}" title="Supprimer">✕</button>
+        </td>
       </tr>`).join("")}</tbody>
   </table>`;
   el.querySelectorAll("[data-del]").forEach((btn) => {
@@ -381,7 +384,44 @@ function renderExpenses() {
       await loadAll();
     });
   });
+  el.querySelectorAll("[data-edit]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const e = state.expenses.find((x) => x.id === parseInt(btn.dataset.edit));
+      if (e) startEditExpense(e);
+    });
+  });
 }
+
+/* ---------- Édition d'une dépense ---------- */
+function startEditExpense(e) {
+  state.editingExpense = e;
+  document.querySelector('.tab[data-tab="add"]').click();
+  $("#exp-form-title").textContent = "✏️ Modifier la dépense";
+  $("#exp-submit").textContent = "Enregistrer les modifications";
+  $("#exp-cancel").classList.remove("hidden");
+  $("#exp-date").value = e.date;
+  $("#exp-label").value = e.label;
+  $("#exp-amount").value = e.amount;
+  $("#exp-category").value = e.category_id ?? "";
+  $("#exp-paidby").value = e.paid_by;
+  $("#exp-split").value = e.split_mode;
+  renderSplitInputs();
+}
+
+function resetEditMode() {
+  state.editingExpense = null;
+  $("#exp-form-title").textContent = "➕ Nouvelle dépense";
+  $("#exp-submit").textContent = "Enregistrer";
+  $("#exp-cancel").classList.add("hidden");
+}
+
+$("#exp-cancel").addEventListener("click", () => {
+  resetEditMode();
+  $("#expense-form").reset();
+  $("#exp-date").value = new Date().toISOString().slice(0, 10);
+  $("#exp-split").value = state.settings?.default_split_mode || "equal";
+  renderSplitInputs();
+});
 
 function renderSplitInputs() {
   const mode = $("#exp-split").value;
@@ -389,12 +429,18 @@ function renderSplitInputs() {
   if (mode !== "custom") return;
   const div = $("#split-inputs");
   const amount = parseFloat($("#exp-amount").value) || 0;
+  const editing = state.editingExpense;
   const defaults = (state.settings?.default_shares || []).filter((s) =>
     state.members.some((m) => m.id === s.member_id));
   const hasDefaults = defaults.length > 0 && state.settings.default_split_mode === "custom";
   div.innerHTML = state.members.map((m) => {
-    const d = hasDefaults ? defaults.find((s) => s.member_id === m.id) : null;
-    const val = d ? ((d.percent / 100) * amount).toFixed(2) : "";
+    const share = editing?.shares?.find((s) => s.member_id === m.id);
+    let val = "";
+    if (share) val = share.amount.toFixed(2);
+    else if (!editing && hasDefaults) {
+      const d = defaults.find((s) => s.member_id === m.id);
+      val = d ? ((d.percent / 100) * amount).toFixed(2) : "";
+    }
     return `
     <div class="row">
       <span style="width:140px"><span class="dot" style="background:${m.color}"></span>${escapeHtml(m.name)}</span>
@@ -415,7 +461,7 @@ function updateSplitTotal() {
 
 $("#exp-split").addEventListener("change", renderSplitInputs);
 $("#exp-amount").addEventListener("input", () => {
-  if ($("#exp-split").value === "custom") {
+  if ($("#exp-split").value === "custom" && !state.editingExpense) {
     // Recalcule les parts par défaut proportionnellement au montant
     const defaults = (state.settings?.default_shares || []).filter((s) =>
       state.members.some((m) => m.id === s.member_id));
@@ -449,11 +495,15 @@ $("#expense-form").addEventListener("submit", async (ev) => {
     body.shares = shares;
   }
   try {
-    await api("/expenses", { method: "POST", body: JSON.stringify(body) });
+    const editing = state.editingExpense;
+    await api(editing ? "/expenses/" + editing.id : "/expenses", {
+      method: editing ? "PUT" : "POST", body: JSON.stringify(body),
+    });
     ev.target.reset();
     $("#exp-date").value = new Date().toISOString().slice(0, 10);
     // Réapplique la répartition par défaut après reset
     $("#exp-split").value = state.settings?.default_split_mode || "equal";
+    resetEditMode();
     renderSplitInputs();
     await loadAll();
   } catch (err) { alert("Erreur : " + err.message); }
