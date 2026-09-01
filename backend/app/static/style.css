@@ -161,3 +161,25 @@ footer { text-align: center; color: var(--muted); font-size: 12px; padding: 14px
 .discreet-btn.active { background: var(--panel2); color: var(--text); border-color: var(--accent); }
 body.discreet .chart-box { filter: blur(8px); }
 body.discreet .chart-box canvas { pointer-events: none; }
+
+/* Liste : tri + filtres par colonne */
+.th-label { cursor: pointer; }
+.th-label:hover { color: var(--text); }
+.th-label.filtered { color: var(--accent); font-weight: 700; }
+.sort-btns { display: inline-flex; flex-direction: column; margin-left: 4px; vertical-align: middle; }
+.sort-btn { background: transparent; border: none; padding: 0 1px; font-size: 9px; line-height: 1.1; color: var(--muted); cursor: pointer; }
+.sort-btn:hover { color: var(--text); }
+.sort-btn.active { color: var(--accent); }
+.filter-popover {
+  position: fixed; z-index: 120; background: var(--panel2); border: 1px solid var(--border);
+  border-radius: 10px; padding: 12px; width: 250px; max-height: 340px; overflow-y: auto;
+  box-shadow: 0 14px 44px rgba(0,0,0,.55);
+}
+.pop-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 13px; color: var(--text); }
+.pop-head button { font-size: 11px; padding: 2px 8px; }
+.pop-actions { display: flex; gap: 6px; margin-bottom: 8px; }
+.pop-list { display: flex; flex-direction: column; gap: 2px; max-height: 230px; overflow-y: auto; }
+.pop-list label { flex-direction: row; align-items: center; gap: 7px; font-size: 13px; color: var(--text); cursor: pointer; padding: 4px 6px; border-radius: 6px; }
+.pop-list label:hover { background: rgba(79,142,247,.1); }
+.pop-list input[type="checkbox"] { width: 15px; height: 15px; }
+.filter-popover > label { margin-bottom: 8px; }

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Dépenses du foyer</title>
-<link rel="stylesheet" href="/static/style.css?v=2026.09.008">
+<link rel="stylesheet" href="/static/style.css?v=2026.09.009">
 </head>
 <body>
 <header>
@@ -91,10 +91,14 @@
       <h2>📋 Liste <span class="period">
         <input type="month" id="exp-filter-month">
         <button id="exp-filter-clear" class="small">Tout</button>
+        <button id="exp-filter-reset" class="small hidden" title="Réinitialiser les filtres de colonnes">↺ Filtres</button>
       </span></h2>
       <div id="expense-list"></div>
     </div>
   </section>
+
+  <!-- ===== Popover de filtre (liste) ===== -->
+  <div id="filter-popover" class="filter-popover hidden"></div>
 
   <!-- ===== Graphiques ===== -->
   <section id="tab-charts" class="tabpage">
@@ -205,7 +209,7 @@
   </div>
 </div>
 
-<script src="/static/vendor/chart.umd.min.js?v=2026.09.008"></script>
-<script src="/static/app.js?v=2026.09.008"></script>
+<script src="/static/vendor/chart.umd.min.js?v=2026.09.009"></script>
+<script src="/static/app.js?v=2026.09.009"></script>
 </body>
 </html>

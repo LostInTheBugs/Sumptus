@@ -2,6 +2,13 @@
 
 All notable changes to DepensesMaison are documented in this file.
 
+## [2026.09.009] — 2026-09-01
+
+### Added
+- Expense list: sortable columns (▲▼ arrows on each header, active direction highlighted, default = date desc)
+- Expense list: per-column filters opened by clicking the column label — category and payer: checkboxes with "All"/"None" shortcuts (plus a "— no category —" entry when needed); amount: min/max fields; date: from/to fields
+- Active filters are highlighted on the column label, a "↺ Filters" button appears to reset all column filters at once
+
 ## [2026.09.008] — 2026-09-01
 
 ### Added

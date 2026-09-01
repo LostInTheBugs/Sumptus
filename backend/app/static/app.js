@@ -16,6 +16,13 @@ const state = {
   labels: [],
   dashView: "years",
   dashLabelFilter: "",
+  sort: { col: "date", dir: "desc" },
+  filters: {
+    category: { on: false, ids: new Set() },
+    paidBy: { on: false, ids: new Set() },
+    amount: { on: false, min: "", max: "" },
+    date: { on: false, from: "", to: "" },
+  },
 };
 
 const fmtEUR = (v) => {
@@ -391,17 +398,86 @@ function renderExpenses() {
   const fm = $("#exp-filter-month");
   fm.value = state.filterMonth || "";
 
-  // Liste
+  closeFilterPopover();
+  renderExpenseTable();
+}
+
+/* ---------- Liste : tri + filtres par colonne ---------- */
+const FILTERABLE_COLS = { date: "Date", category: "Catégorie", paidBy: "Payé par", amount: "Montant" };
+
+function isAnyColumnFilterActive() {
+  const f = state.filters;
+  return f.category.on || f.paidBy.on || f.amount.on || f.date.on;
+}
+
+function applyColumnFilters(list) {
+  const f = state.filters;
+  if (f.category.on) {
+    list = list.filter((e) => f.category.ids.has(e.category_id) ||
+      (f.category.ids.has("__none__") && e.category_id === null));
+  }
+  if (f.paidBy.on) {
+    list = list.filter((e) => f.paidBy.ids.has(e.paid_by));
+  }
+  if (f.amount.on) {
+    const min = parseFloat(f.amount.min);
+    const max = parseFloat(f.amount.max);
+    list = list.filter((e) => (isNaN(min) || e.amount >= min) && (isNaN(max) || e.amount <= max));
+  }
+  if (f.date.on) {
+    list = list.filter((e) =>
+      !(f.date.from && e.date < f.date.from) && !(f.date.to && e.date > f.date.to));
+  }
+  return list;
+}
+
+function applySort(list) {
+  const { col, dir } = state.sort;
+  return [...list].sort((a, b) => {
+    let va, vb;
+    if (col === "date") { va = a.date; vb = b.date; }
+    else if (col === "label") { va = (a.label || "").toLowerCase(); vb = (b.label || "").toLowerCase(); }
+    else if (col === "category") { va = (a.category_name || "").toLowerCase(); vb = (b.category_name || "").toLowerCase(); }
+    else if (col === "paidBy") { va = (a.paid_by_name || "").toLowerCase(); vb = (b.paid_by_name || "").toLowerCase(); }
+    else { va = a.amount; vb = b.amount; }
+    const r = va < vb ? -1 : va > vb ? 1 : 0;
+    return dir === "asc" ? r : -r;
+  });
+}
+
+function colHeader(col, title, filterable) {
+  const { col: sc, dir } = state.sort;
+  const filtered = state.filters[col]?.on;
+  return `<th data-col="${col}">
+    <span class="th-label${filtered ? " filtered" : ""}" ${filterable ? `data-filter-col="${col}" title="Filtrer"` : ""}>${title}</span>
+    <span class="sort-btns">
+      <button class="sort-btn${sc === col && dir === "asc" ? " active" : ""}" data-sort="${col}" data-dir="asc" title="Tri croissant">▲</button>
+      <button class="sort-btn${sc === col && dir === "desc" ? " active" : ""}" data-sort="${col}" data-dir="desc" title="Tri décroissant">▼</button>
+    </span>
+  </th>`;
+}
+
+function renderExpenseTable() {
+  $("#exp-filter-reset").classList.toggle("hidden", !isAnyColumnFilterActive());
+
   let list = state.expenses;
   if (state.filterMonth) list = list.filter((e) => e.date.slice(0, 7) === state.filterMonth);
+  list = applyColumnFilters(list);
+  list = applySort(list);
+
   const el = $("#expense-list");
-  if (!list.length) {
-    el.innerHTML = '<p class="empty">Aucune dépense' + (state.filterMonth ? " ce mois-ci" : "") + '.</p>';
-    return;
-  }
+  const emptyMsg = '<p class="empty">Aucune dépense' + (state.filterMonth ? " ce mois-ci" : "") +
+    (isAnyColumnFilterActive() ? " correspondant aux filtres" : "") + '.</p>';
   el.innerHTML = `<table>
-    <thead><tr><th>Date</th><th>Libellé</th><th>Catégorie</th><th>Payé par</th><th class="num">Montant</th><th></th></tr></thead>
-    <tbody>${list.map((e) => `
+    <thead><tr>
+      ${colHeader("date", "Date", true)}
+      ${colHeader("label", "Libellé", false)}
+      ${colHeader("category", "Catégorie", true)}
+      ${colHeader("paidBy", "Payé par", true)}
+      ${colHeader("amount", "Montant", true)}
+      <th></th>
+    </tr></thead>
+    <tbody>${list.length ? list.map((e) => `
       <tr>
         <td>${fmtDate(e.date)}</td>
         <td>${escapeHtml(e.label)}${e.account_name ? `<br><span class="muted" style="font-size:11px">${escapeHtml(e.account_name)}</span>` : ""}</td>
@@ -412,7 +488,7 @@ function renderExpenses() {
           <button class="small" data-edit="${e.id}" title="Modifier">✏️</button>
           <button class="danger" data-del="${e.id}" title="Supprimer">✕</button>
         </td>
-      </tr>`).join("")}</tbody>
+      </tr>`).join("") : `<tr><td colspan="6">${emptyMsg}</td></tr>`}</tbody>
   </table>`;
   el.querySelectorAll("[data-del]").forEach((btn) => {
     btn.addEventListener("click", async () => {
@@ -427,7 +503,132 @@ function renderExpenses() {
       if (e) startEditExpense(e);
     });
   });
+  el.querySelectorAll("[data-sort]").forEach((btn) => {
+    btn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      state.sort = { col: btn.dataset.sort, dir: btn.dataset.dir };
+      renderExpenseTable();
+    });
+  });
+  el.querySelectorAll("[data-filter-col]").forEach((span) => {
+    span.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      openFilterPopover(span.dataset.filterCol, span);
+    });
+  });
 }
+
+/* ---------- Popover de filtre par colonne ---------- */
+let activeFilterCol = null;
+
+function closeFilterPopover() {
+  activeFilterCol = null;
+  const pop = $("#filter-popover");
+  pop.classList.add("hidden");
+  pop.innerHTML = "";
+}
+
+function openFilterPopover(col, anchor) {
+  closeFilterPopover();
+  activeFilterCol = col;
+  const pop = $("#filter-popover");
+  pop.innerHTML = filterPopoverContent(col);
+  bindFilterPopover(col, pop);
+  const r = anchor.getBoundingClientRect();
+  const popW = 250;
+  pop.style.top = (r.bottom + 6) + "px";
+  pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - popW - 8)) + "px";
+  pop.classList.remove("hidden");
+}
+
+function filterPopoverContent(col) {
+  const f = state.filters;
+  const head = `<div class="pop-head"><b>${FILTERABLE_COLS[col]}</b><button type="button" class="small" data-f-close title="Fermer">✕</button></div>`;
+  if (col === "category" || col === "paidBy") {
+    const items = col === "category"
+      ? state.categories.map((c) => ({ id: c.id, label: `${c.icon} ${escapeHtml(c.name)}` }))
+      : state.members.map((m) => ({ id: m.id, label: escapeHtml(m.name) }));
+    const sel = f[col].ids;
+    const hasUncat = col === "category" && state.expenses.some((e) => e.category_id === null);
+    return head + `
+      <div class="pop-actions">
+        <button type="button" class="small" data-f-all>Tout</button>
+        <button type="button" class="small" data-f-none>Rien</button>
+      </div>
+      <div class="pop-list">
+        ${items.map((it) => `
+          <label><input type="checkbox" value="${it.id}" ${sel.has(it.id) ? "checked" : ""}> <span>${it.label}</span></label>`).join("")}
+        ${hasUncat ? `<label><input type="checkbox" value="__none__" ${sel.has("__none__") ? "checked" : ""}> <span class="muted">— sans catégorie —</span></label>` : ""}
+      </div>`;
+  }
+  if (col === "amount") {
+    return head + `
+      <label>Min (€) <input type="number" id="f-amount-min" step="0.01" min="0" placeholder="0,00" value="${escapeHtml(f.amount.min)}"></label>
+      <label>Max (€) <input type="number" id="f-amount-max" step="0.01" min="0" placeholder="∞" value="${escapeHtml(f.amount.max)}"></label>
+      <div class="pop-actions" style="margin-top:8px;margin-bottom:0"><button type="button" class="small" data-f-clear>Effacer</button></div>`;
+  }
+  return head + `
+    <label>Du <input type="date" id="f-date-from" value="${escapeHtml(f.date.from)}"></label>
+    <label>Au <input type="date" id="f-date-to" value="${escapeHtml(f.date.to)}"></label>
+    <div class="pop-actions" style="margin-top:8px;margin-bottom:0"><button type="button" class="small" data-f-clear>Effacer</button></div>`;
+}
+
+function bindFilterPopover(col, pop) {
+  const f = state.filters;
+  pop.querySelectorAll("[data-f-close]").forEach((b) => b.addEventListener("click", closeFilterPopover));
+  if (col === "category" || col === "paidBy") {
+    pop.querySelector("[data-f-all]").addEventListener("click", () => {
+      f[col].on = false;
+      f[col].ids.clear();
+      closeFilterPopover();
+      renderExpenseTable();
+    });
+    pop.querySelector("[data-f-none]").addEventListener("click", () => {
+      f[col].on = true;
+      f[col].ids.clear();
+      renderExpenseTable();
+    });
+    pop.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+      cb.addEventListener("change", () => {
+        f[col].on = true;
+        const v = cb.value === "__none__" ? "__none__" : parseInt(cb.value);
+        if (cb.checked) f[col].ids.add(v);
+        else f[col].ids.delete(v);
+        renderExpenseTable();
+      });
+    });
+  } else if (col === "amount") {
+    const apply = () => {
+      f.amount.min = $("#f-amount-min").value;
+      f.amount.max = $("#f-amount-max").value;
+      f.amount.on = f.amount.min !== "" || f.amount.max !== "";
+      renderExpenseTable();
+    };
+    pop.querySelectorAll("input").forEach((i) => i.addEventListener("input", apply));
+  } else {
+    const apply = () => {
+      f.date.from = $("#f-date-from").value;
+      f.date.to = $("#f-date-to").value;
+      f.date.on = f.date.from !== "" || f.date.to !== "";
+      renderExpenseTable();
+    };
+    pop.querySelectorAll("input").forEach((i) => i.addEventListener("change", apply));
+  }
+  pop.querySelectorAll("[data-f-clear]").forEach((b) => b.addEventListener("click", () => {
+    f[col].on = false;
+    if (col === "amount") { f.amount.min = ""; f.amount.max = ""; }
+    else { f.date.from = ""; f.date.to = ""; }
+    closeFilterPopover();
+    renderExpenseTable();
+  }));
+}
+
+document.addEventListener("click", (ev) => {
+  if (activeFilterCol && !ev.target.closest("#filter-popover") && !ev.target.closest("[data-filter-col]")) {
+    closeFilterPopover();
+  }
+});
+document.addEventListener("scroll", closeFilterPopover, true);
 
 /* ---------- Édition d'une dépense (modal) ---------- */
 function startEditExpense(e) {
@@ -617,6 +818,16 @@ $("#exp-filter-clear").addEventListener("click", async () => {
   state.expenses = expenses;
   state.stats = stats;
   renderAll();
+});
+
+$("#exp-filter-reset").addEventListener("click", () => {
+  state.filters = {
+    category: { on: false, ids: new Set() },
+    paidBy: { on: false, ids: new Set() },
+    amount: { on: false, min: "", max: "" },
+    date: { on: false, from: "", to: "" },
+  };
+  renderExpenses();
 });
 
 /* ---------- Réglages ---------- */
