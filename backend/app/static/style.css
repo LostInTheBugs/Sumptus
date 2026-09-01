@@ -86,10 +86,12 @@ form.inline-form { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 12px; }
 label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
 
-input, select {
+input, select, textarea {
   background: var(--panel2); color: var(--text); border: 1px solid var(--border);
   border-radius: 8px; padding: 9px 11px; font-size: 14px; font-family: inherit;
 }
+textarea { resize: vertical; min-height: 72px; line-height: 1.45; }
+.form-grid .full { grid-column: 1 / -1; }
 input[type="color"] { padding: 2px; width: 44px; height: 38px; cursor: pointer; }
 input:focus, select:focus { outline: none; border-color: var(--accent); }
 form .primary { align-self: end; }

@@ -2,6 +2,12 @@
 
 All notable changes to DepensesMaison are documented in this file.
 
+## [2026.09.005] — 2026-09-01
+
+### Changed
+- Description field is now a large full-width textarea in both add and edit forms (readable multi-line text)
+- Virement expenses: description set to "compte commun" (16 entries, amounts 400-1500 €; the 16.20 € one left untouched)
+
 ## [2026.09.004] — 2026-09-01
 
 ### Added
