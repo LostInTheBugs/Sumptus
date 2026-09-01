@@ -2,6 +2,11 @@
 
 All notable changes to DepensesMaison are documented in this file.
 
+## [2026.09.007] — 2026-09-01
+
+### Fixed
+- Dashboard panel uncheck crashed ("Assignment to constant variable") — checkboxes can now be unchecked again
+
 ## [2026.09.006] — 2026-09-01
 
 ### Added

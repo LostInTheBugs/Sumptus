@@ -768,7 +768,7 @@ function renderDashPanelSettings() {
   list.querySelectorAll('input[data-panel]').forEach((cb) => {
     cb.addEventListener("change", () => {
       const id = cb.dataset.panel;
-      const order2 = dashPanelOrder();
+      let order2 = dashPanelOrder();
       if (cb.checked && !order2.includes(id)) order2.push(id);
       if (!cb.checked) order2 = order2.filter((x) => x !== id);
       saveDashPanels(order2);
