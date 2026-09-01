@@ -2,6 +2,15 @@
 
 All notable changes to DepensesMaison are documented in this file.
 
+## [2026.09.008] — 2026-09-01
+
+### Added
+- New "Details" tab (🔍): "By category", "By month" and "By label" breakdowns moved here from the dashboard (which now shows only the summary cards + balance)
+- Discreet mode (🙈 button in the header): masks every amount (•••) and blurs charts, one click to toggle, persisted between visits
+
+### Removed
+- Dashboard panel selection settings (panels are now fixed: dashboard = cards + balance, details = category/month/label breakdowns)
+
 ## [2026.09.007] — 2026-09-01
 
 ### Fixed

@@ -18,8 +18,10 @@ const state = {
   dashLabelFilter: "",
 };
 
-const fmtEUR = (v) =>
-  new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(v || 0);
+const fmtEUR = (v) => {
+  if (document.body.classList.contains("discreet")) return "•••";
+  return new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(v || 0);
+};
 
 const fmtDate = (iso) => {
   const [y, m, d] = iso.split("-");
@@ -47,8 +49,33 @@ document.querySelectorAll(".tab").forEach((btn) => {
     btn.classList.add("active");
     $("#tab-" + btn.dataset.tab).classList.add("active");
     if (btn.dataset.tab === "charts") renderCharts();
+    if (btn.dataset.tab === "details") renderDetails();
   });
 });
+
+/* ---------- Mode discret ---------- */
+const DISCREET_KEY = "dm_discreet";
+
+function isDiscreet() {
+  return document.body.classList.contains("discreet");
+}
+
+function applyDiscreetState() {
+  const on = localStorage.getItem(DISCREET_KEY) === "1";
+  document.body.classList.toggle("discreet", on);
+  const btn = $("#discreet-toggle");
+  btn.classList.toggle("active", on);
+  btn.textContent = on ? "👁️ Discret" : "🙈 Mode discret";
+  return on;
+}
+
+function setDiscreet(on) {
+  localStorage.setItem(DISCREET_KEY, on ? "1" : "0");
+  applyDiscreetState();
+  renderAll();
+}
+
+$("#discreet-toggle").addEventListener("click", () => setDiscreet(!isDiscreet()));
 
 /* ---------- Chargement global ---------- */
 async function loadAll() {
@@ -69,35 +96,15 @@ async function loadAll() {
 
 function renderAll() {
   renderDashboard();
+  renderDetails();
   renderExpenses();
   renderSettings();
   $("#footer-status").textContent = `${state.expenses.length} dépenses · ${state.members.length} membre(s)`;
 }
 
 /* ---------- Dashboard ---------- */
-const DASH_PANEL_META = {
-  balance: ["⚖️", "Balance — qui doit quoi"],
-  categories: ["🗂️", "Par catégorie"],
-  months: ["📈", "Par mois"],
-  labels: ["🏷️", "Par libellé"],
-};
-const DEFAULT_DASH_PANELS = ["balance", "categories", "months", "labels"];
-
-function dashPanelOrder() {
-  const p = state.settings?.dashboard_panels;
-  return p && p.length ? p : [...DEFAULT_DASH_PANELS];
-}
-
 function renderDashboard() {
   const s = state.stats;
-  // Panneaux sélectionnés : affichage + ordre configurés dans les réglages
-  const order = dashPanelOrder();
-  const dashEl = $("#tab-dashboard");
-  dashEl.querySelectorAll("[data-panel]").forEach((el) => { el.style.display = "none"; });
-  order.forEach((id) => {
-    const el = dashEl.querySelector(`[data-panel="${id}"]`);
-    if (el) { el.style.display = ""; dashEl.appendChild(el); }
-  });
   const cards = $("#dash-cards");
   const month = new Date().toISOString().slice(0, 7);
   const cur = (s.by_month || []).find((m) => m.month === month);
@@ -126,7 +133,7 @@ function renderDashboard() {
               <td><span class="dot" style="background:${m.color}"></span>${escapeHtml(m.name)}</td>
               <td class="num">${fmtEUR(m.paid)}</td>
               <td class="num">${fmtEUR(m.owed)}</td>
-              <td class="num ${m.balance >= 0 ? "debt-ok" : "debt-bad"}">${m.balance >= 0 ? "+" : ""}${fmtEUR(m.balance)}</td>
+              <td class="num ${m.balance >= 0 ? "debt-ok" : "debt-bad"}">${isDiscreet() ? fmtEUR(m.balance) : `${m.balance >= 0 ? "+" : ""}${fmtEUR(m.balance)}`}</td>
             </tr>`).join("")}
         </tbody>
       </table>
@@ -137,9 +144,14 @@ function renderDashboard() {
         </tbody></table>` : `<p class="muted" style="margin-top:8px">✅ Tout est équilibré !</p>`}`;
   }
 
+}
+
+/* ---------- Détails : par catégorie / par mois / par libellé ---------- */
+function renderDetails() {
+  const s = state.stats;
   // Catégories
   const curCats = s.detail ? s.detail.by_category : s.by_category;
-  const curTotal = s.detail ? s.detail.total : total;
+  const curTotal = s.detail ? s.detail.total : (s.totals?.total || 0);
   $("#dash-cat-period").textContent = s.detail ? `(${s.detail.month})` : "(tout)";
   const catEl = $("#dash-categories");
   if (!curCats.length) {
@@ -158,7 +170,7 @@ function renderDashboard() {
   renderDashLabels();
 }
 
-/* ---------- Dashboard : Par mois (années / mois) ---------- */
+/* ---------- Détails : Par mois (années / mois) ---------- */
 let dashMonthlyChart = null;
 
 function renderDashMonths(s) {
@@ -233,7 +245,7 @@ function renderDashMonths(s) {
   }
 }
 
-/* ---------- Dashboard : Par libellé ---------- */
+/* ---------- Détails : Par libellé ---------- */
 function renderDashLabels() {
   const el = $("#dash-labels");
   const labels = state.labels || [];
@@ -744,61 +756,6 @@ function renderSettings() {
       } catch (err) { alert("Erreur : " + err.message); }
     });
   }));
-  renderDashPanelSettings();
-}
-
-/* ---------- Réglages : panneaux du dashboard ---------- */
-function renderDashPanelSettings() {
-  const list = $("#dash-panel-list");
-  const order = dashPanelOrder();
-  const all = Object.keys(DASH_PANEL_META);
-  const sorted = [...order, ...all.filter((p) => !order.includes(p))];
-  list.innerHTML = sorted.map((id) => {
-    const on = order.includes(id);
-    const pos = on ? order.indexOf(id) : -1;
-    const [icon, name] = DASH_PANEL_META[id];
-    return `<div class="panel-row">
-      <label class="checkline"><input type="checkbox" data-panel="${id}" ${on ? "checked" : ""}> <span>${icon} ${name}</span></label>
-      <span class="row-actions">
-        <button class="small" data-up="${id}" ${!on || pos === 0 ? "disabled" : ""} title="Monter">▲</button>
-        <button class="small" data-down="${id}" ${!on || pos === order.length - 1 ? "disabled" : ""} title="Descendre">▼</button>
-      </span>
-    </div>`;
-  }).join("");
-  list.querySelectorAll('input[data-panel]').forEach((cb) => {
-    cb.addEventListener("change", () => {
-      const id = cb.dataset.panel;
-      let order2 = dashPanelOrder();
-      if (cb.checked && !order2.includes(id)) order2.push(id);
-      if (!cb.checked) order2 = order2.filter((x) => x !== id);
-      saveDashPanels(order2);
-    });
-  });
-  list.querySelectorAll("[data-up], [data-down]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const id = btn.dataset.up || btn.dataset.down;
-      const order2 = dashPanelOrder();
-      const i = order2.indexOf(id);
-      if (i < 0) return;
-      const j = btn.dataset.up ? i - 1 : i + 1;
-      if (j < 0 || j >= order2.length) return;
-      [order2[i], order2[j]] = [order2[j], order2[i]];
-      saveDashPanels(order2);
-    });
-  });
-}
-
-async function saveDashPanels(order) {
-  try {
-    state.settings.dashboard_panels = order;
-    await api("/settings", { method: "PUT", body: JSON.stringify({
-      default_split_mode: state.settings.default_split_mode,
-      default_shares: state.settings.default_shares || [],
-      dashboard_panels: order,
-    })});
-    renderDashPanelSettings();
-    renderDashboard();
-  } catch (err) { alert("Erreur : " + err.message); }
 }
 
 function updateSettingsSharesTotal() {
@@ -865,7 +822,7 @@ $("#category-form").addEventListener("submit", async (ev) => {
   } catch (err) { alert("Erreur : " + err.message); }
 });
 
-/* ---------- Dashboard : toggle Par année / Par mois + filtre libellés ---------- */
+/* ---------- Détails : toggle Par année / Par mois + filtre libellés ---------- */
 document.querySelectorAll("#dash-month-toggle button").forEach((b) => {
   b.addEventListener("click", () => {
     state.dashView = b.dataset.view;
@@ -901,6 +858,7 @@ async function seedDefaults() {
 }
 
 (async () => {
+  applyDiscreetState();
   $("#exp-date").value = new Date().toISOString().slice(0, 10);
   await loadAll();
   await seedDefaults();

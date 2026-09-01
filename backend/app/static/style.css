@@ -148,12 +148,16 @@ footer { text-align: center; color: var(--muted); font-size: 12px; padding: 14px
 }
 .modal h2 { font-size: 16px; margin-bottom: 14px; }
 
-/* Panneaux du dashboard (réglages) */
-.panel-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 4px; border-bottom: 1px solid rgba(42,58,85,.5); gap: 10px; }
-.panel-row:last-child { border-bottom: none; }
-.checkline { flex-direction: row; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; color: var(--text); }
-.checkline input { width: 16px; height: 16px; cursor: pointer; }
-
 /* Graphiques */
 .chart-box { position: relative; width: 100%; min-height: 300px; margin-top: 10px; }
 .chart-box canvas { max-height: 320px; }
+
+/* Mode discret */
+.discreet-btn {
+  background: transparent; color: var(--muted); border: 1px solid var(--border);
+  padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 14px;
+}
+.discreet-btn:hover { color: var(--text); }
+.discreet-btn.active { background: var(--panel2); color: var(--text); border-color: var(--accent); }
+body.discreet .chart-box { filter: blur(8px); }
+body.discreet .chart-box canvas { pointer-events: none; }
