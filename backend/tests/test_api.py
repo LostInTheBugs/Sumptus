@@ -332,6 +332,23 @@ def test_expense_update(client):
     assert still["split_mode"] == "equal"
 
 
+def test_settings_dashboard_panels(client):
+    s = client.get("/api/settings").json()
+    assert s["dashboard_panels"] == ["balance", "categories", "months", "labels"]
+    r = client.put("/api/settings", json={
+        "default_split_mode": "equal", "dashboard_panels": ["labels", "balance"]})
+    assert r.status_code == 200, r.text
+    assert client.get("/api/settings").json()["dashboard_panels"] == ["labels", "balance"]
+    # panneau inconnu -> 422
+    r = client.put("/api/settings", json={
+        "default_split_mode": "equal", "dashboard_panels": ["bogus"]})
+    assert r.status_code == 422
+    # doublon -> 422
+    r = client.put("/api/settings", json={
+        "default_split_mode": "equal", "dashboard_panels": ["balance", "balance"]})
+    assert r.status_code == 422
+
+
 def test_stats_labels(client):
     f = _add_member(client, "Fred")
     c = _add_cat(client, "Courses")

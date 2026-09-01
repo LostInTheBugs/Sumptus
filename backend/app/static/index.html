@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Dépenses du foyer</title>
-<link rel="stylesheet" href="/static/style.css?v=2026.09.005">
+<link rel="stylesheet" href="/static/style.css?v=2026.09.006">
 </head>
 <body>
 <header>
   <h1>🏠 Dépenses du foyer</h1>
   <nav>
-    <button class="tab active" data-tab="add">➕ Ajouter</button>
-    <button class="tab" data-tab="dashboard">📊 Tableau de bord</button>
+    <button class="tab active" data-tab="dashboard">📊 Tableau de bord</button>
+    <button class="tab" data-tab="add">➕ Ajouter</button>
     <button class="tab" data-tab="expenses">💶 Dépenses</button>
     <button class="tab" data-tab="charts">📈 Graphiques</button>
     <button class="tab" data-tab="settings">⚙️ Réglages</button>
@@ -19,8 +19,40 @@
 </header>
 
 <main>
-  <!-- ===== Ajouter une dépense (page par défaut) ===== -->
-  <section id="tab-add" class="tabpage active">
+  <!-- ===== Dashboard (page par défaut) ===== -->
+  <section id="tab-dashboard" class="tabpage active">
+    <div class="cards" id="dash-cards"></div>
+
+    <div data-panel="balance" class="panel">
+      <h2>⚖️ Balance — qui doit quoi</h2>
+      <div id="dash-balance"></div>
+    </div>
+
+    <div data-panel="categories" class="panel">
+      <h2>🗂️ Par catégorie <span class="period" id="dash-cat-period"></span></h2>
+      <div id="dash-categories"></div>
+    </div>
+
+    <div data-panel="months" class="panel">
+      <h2>📈 Par mois
+        <span class="seg" id="dash-month-toggle">
+          <button class="active" data-view="years">📅 Par année</button>
+          <button data-view="months">📊 Par mois</button>
+        </span>
+      </h2>
+      <div id="dash-years"></div>
+      <div id="dash-month-chart" class="chart-box hidden"><canvas id="chart-dash-monthly"></canvas></div>
+    </div>
+
+    <div data-panel="labels" class="panel">
+      <h2>🏷️ Par libellé <span class="period">(total et par année)</span></h2>
+      <input type="search" id="label-search" placeholder="Filtrer les libellés…" style="max-width:300px;margin-bottom:10px">
+      <div id="dash-labels"></div>
+    </div>
+  </section>
+
+  <!-- ===== Ajouter une dépense ===== -->
+  <section id="tab-add" class="tabpage">
     <div class="panel">
       <h2>➕ Nouvelle dépense</h2>
       <form id="expense-form">
@@ -45,39 +77,6 @@
         </div>
         <button type="submit" class="primary">Enregistrer</button>
       </form>
-    </div>
-  </section>
-
-  <!-- ===== Dashboard ===== -->
-  <section id="tab-dashboard" class="tabpage">
-    <div class="cards" id="dash-cards"></div>
-
-    <div class="two-col">
-      <div class="panel">
-        <h2>⚖️ Balance — qui doit quoi</h2>
-        <div id="dash-balance"></div>
-      </div>
-      <div class="panel">
-        <h2>🗂️ Par catégorie <span class="period" id="dash-cat-period"></span></h2>
-        <div id="dash-categories"></div>
-      </div>
-    </div>
-
-    <div class="panel">
-      <h2>📈 Par mois
-        <span class="seg" id="dash-month-toggle">
-          <button class="active" data-view="years">📅 Par année</button>
-          <button data-view="months">📊 Par mois</button>
-        </span>
-      </h2>
-      <div id="dash-years"></div>
-      <div id="dash-month-chart" class="chart-box hidden"><canvas id="chart-dash-monthly"></canvas></div>
-    </div>
-
-    <div class="panel">
-      <h2>🏷️ Par libellé <span class="period">(total et par année)</span></h2>
-      <input type="search" id="label-search" placeholder="Filtrer les libellés…" style="max-width:300px;margin-bottom:10px">
-      <div id="dash-labels"></div>
     </div>
   </section>
 
@@ -116,6 +115,11 @@
 
   <!-- ===== Réglages ===== -->
   <section id="tab-settings" class="tabpage">
+    <div class="panel">
+      <h2>📊 Tableau de bord</h2>
+      <p class="muted" style="margin-bottom:10px">Coche les panneaux à afficher sur le Dashboard et règle leur ordre (▲▼).</p>
+      <div id="dash-panel-list"></div>
+    </div>
     <div class="panel">
       <h2>⚖️ Répartition par défaut</h2>
       <p class="muted" style="margin-bottom:10px">Appliquée aux nouvelles dépenses — modifiable à chaque saisie.</p>
@@ -201,7 +205,7 @@
   </div>
 </div>
 
-<script src="/static/vendor/chart.umd.min.js?v=2026.09.005"></script>
-<script src="/static/app.js?v=2026.09.005"></script>
+<script src="/static/vendor/chart.umd.min.js?v=2026.09.006"></script>
+<script src="/static/app.js?v=2026.09.006"></script>
 </body>
 </html>

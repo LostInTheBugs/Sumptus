@@ -42,7 +42,8 @@ class DefaultShareIn(BaseModel):
 
 class SettingsIn(BaseModel):
     default_split_mode: str = "equal"  # equal | custom
-    default_shares: list[DefaultShareIn] | None = None
+    default_shares: list[DefaultShareIn] = []
+    dashboard_panels: list[str] = []  # ids ordonnés des panneaux du dashboard
 
 
 class ExpenseIn(BaseModel):
@@ -388,9 +389,12 @@ def _get_setting(c, key: str, default: str = "") -> str:
     return row["value"] if row else default
 
 
+VALID_DASH_PANELS = ["balance", "categories", "months", "labels"]
+
+
 @router.get("/settings")
 def get_settings():
-    """Répartition par défaut : mode (equal|custom) + parts en % si custom."""
+    """Répartition par défaut + panneaux du dashboard (ids ordonnés)."""
     with get_conn() as c:
         mode = _get_setting(c, "default_split_mode", "equal")
         shares_raw = _get_setting(c, "default_shares", "[]")
@@ -398,7 +402,14 @@ def get_settings():
             shares = json.loads(shares_raw)
         except json.JSONDecodeError:
             shares = []
-    return {"default_split_mode": mode, "default_shares": shares}
+        panels_raw = _get_setting(c, "dashboard_panels", "")
+        try:
+            panels = json.loads(panels_raw) if panels_raw else []
+        except json.JSONDecodeError:
+            panels = []
+        if not panels:
+            panels = list(VALID_DASH_PANELS)
+    return {"default_split_mode": mode, "default_shares": shares, "dashboard_panels": panels}
 
 
 @router.put("/settings")
@@ -413,13 +424,24 @@ def update_settings(body: SettingsIn):
         if abs(total - 100.0) > 0.01:
             raise HTTPException(422, f"La somme des pourcentages doit faire 100 (actuel : {total})")
         shares = [{"member_id": s.member_id, "percent": s.percent} for s in body.default_shares]
+    # validation des panneaux du dashboard
+    seen = set()
+    for p in body.dashboard_panels:
+        if p not in VALID_DASH_PANELS:
+            raise HTTPException(422, f"Panneau de dashboard inconnu : {p}")
+        if p in seen:
+            raise HTTPException(422, "Panneau de dashboard en double")
+        seen.add(p)
     with get_conn() as c:
         c.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
                   ("default_split_mode", body.default_split_mode))
         c.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
                   ("default_shares", json.dumps(shares)))
+        c.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+                  ("dashboard_panels", json.dumps(body.dashboard_panels)))
         c.commit()
-    return {"default_split_mode": body.default_split_mode, "default_shares": shares}
+    return {"default_split_mode": body.default_split_mode, "default_shares": shares,
+            "dashboard_panels": body.dashboard_panels}
 
 
 # ---------- Stats ----------

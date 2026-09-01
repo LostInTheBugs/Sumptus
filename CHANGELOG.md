@@ -2,6 +2,15 @@
 
 All notable changes to DepensesMaison are documented in this file.
 
+## [2026.09.006] — 2026-09-01
+
+### Added
+- Customizable dashboard: in Settings you can check/uncheck the panels (Balance, Categories, Months, Labels) and reorder them with ▲▼; the dashboard shows only the selected panels in the chosen order
+- Dashboard tab is now the default page
+
+### Changed
+- `GET/PUT /api/settings` expose `dashboard_panels` (ordered list of panel ids, validated)
+
 ## [2026.09.005] — 2026-09-01
 
 ### Changed
