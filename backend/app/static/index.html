@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Dépenses du foyer</title>
-<link rel="stylesheet" href="/static/style.css?v=2026.09.002">
+<link rel="stylesheet" href="/static/style.css?v=2026.09.003">
 </head>
 <body>
 <header>
@@ -22,7 +22,7 @@
   <!-- ===== Ajouter une dépense (page par défaut) ===== -->
   <section id="tab-add" class="tabpage active">
     <div class="panel">
-      <h2 id="exp-form-title">➕ Nouvelle dépense</h2>
+      <h2>➕ Nouvelle dépense</h2>
       <form id="expense-form">
         <div class="form-grid">
           <label>Date <input type="date" id="exp-date" required></label>
@@ -42,8 +42,7 @@
           <div id="split-inputs"></div>
           <p id="split-total" class="muted"></p>
         </div>
-        <button type="submit" class="primary" id="exp-submit">Enregistrer</button>
-        <button type="button" id="exp-cancel" class="hidden">Annuler</button>
+        <button type="submit" class="primary">Enregistrer</button>
       </form>
     </div>
   </section>
@@ -169,7 +168,38 @@
   <span id="footer-status"></span>
 </footer>
 
-<script src="/static/vendor/chart.umd.min.js?v=2026.09.002"></script>
-<script src="/static/app.js?v=2026.09.002"></script>
+<!-- ===== Modal d'édition d'une dépense ===== -->
+<div id="edit-modal" class="modal-overlay hidden">
+  <div class="modal">
+    <h2>✏️ Modifier la dépense</h2>
+    <form id="edit-expense-form">
+      <div class="form-grid">
+        <label>Date <input type="date" id="edit-date" required></label>
+        <label>Libellé <input type="text" id="edit-label" required></label>
+        <label>Montant (€) <input type="number" id="edit-amount" step="0.01" min="0.01" required></label>
+        <label>Catégorie <select id="edit-category"></select></label>
+        <label>Payé par <select id="edit-paidby"></select></label>
+        <label>Répartition
+          <select id="edit-split">
+            <option value="equal">Égal entre tous</option>
+            <option value="custom">Personnalisée…</option>
+          </select>
+        </label>
+      </div>
+      <div id="edit-split-editor" class="hidden">
+        <h3 style="font-size:13px;margin:4px 0 8px;color:var(--muted)">Parts par membre (total = montant)</h3>
+        <div id="edit-split-inputs"></div>
+        <p id="edit-split-total" class="muted" style="margin-top:8px"></p>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button type="submit" class="primary">Enregistrer les modifications</button>
+        <button type="button" id="edit-cancel">Annuler</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="/static/vendor/chart.umd.min.js?v=2026.09.003"></script>
+<script src="/static/app.js?v=2026.09.003"></script>
 </body>
 </html>

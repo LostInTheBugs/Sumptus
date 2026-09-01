@@ -392,35 +392,89 @@ function renderExpenses() {
   });
 }
 
-/* ---------- Édition d'une dépense ---------- */
+/* ---------- Édition d'une dépense (modal) ---------- */
 function startEditExpense(e) {
   state.editingExpense = e;
-  document.querySelector('.tab[data-tab="add"]').click();
-  $("#exp-form-title").textContent = "✏️ Modifier la dépense";
-  $("#exp-submit").textContent = "Enregistrer les modifications";
-  $("#exp-cancel").classList.remove("hidden");
-  $("#exp-date").value = e.date;
-  $("#exp-label").value = e.label;
-  $("#exp-amount").value = e.amount;
-  $("#exp-category").value = e.category_id ?? "";
-  $("#exp-paidby").value = e.paid_by;
-  $("#exp-split").value = e.split_mode;
-  renderSplitInputs();
+  const catSel = $("#edit-category");
+  catSel.innerHTML = '<option value="">— aucune —</option>' +
+    state.categories.map((c) => `<option value="${c.id}">${c.icon} ${escapeHtml(c.name)}</option>`).join("");
+  const paySel = $("#edit-paidby");
+  paySel.innerHTML = state.members.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join("");
+  $("#edit-date").value = e.date;
+  $("#edit-label").value = e.label;
+  $("#edit-amount").value = e.amount;
+  $("#edit-category").value = e.category_id ?? "";
+  $("#edit-paidby").value = e.paid_by;
+  $("#edit-split").value = e.split_mode;
+  renderEditSplitInputs();
+  $("#edit-modal").classList.remove("hidden");
 }
 
-function resetEditMode() {
+function closeEditModal() {
   state.editingExpense = null;
-  $("#exp-form-title").textContent = "➕ Nouvelle dépense";
-  $("#exp-submit").textContent = "Enregistrer";
-  $("#exp-cancel").classList.add("hidden");
+  $("#edit-modal").classList.add("hidden");
 }
 
-$("#exp-cancel").addEventListener("click", () => {
-  resetEditMode();
-  $("#expense-form").reset();
-  $("#exp-date").value = new Date().toISOString().slice(0, 10);
-  $("#exp-split").value = state.settings?.default_split_mode || "equal";
-  renderSplitInputs();
+function renderEditSplitInputs() {
+  const mode = $("#edit-split").value;
+  $("#edit-split-editor").classList.toggle("hidden", mode !== "custom");
+  if (mode !== "custom") return;
+  const div = $("#edit-split-inputs");
+  const e = state.editingExpense;
+  div.innerHTML = state.members.map((m) => {
+    const share = e?.shares?.find((s) => s.member_id === m.id);
+    const val = share ? share.amount.toFixed(2) : "";
+    return `
+    <div class="row">
+      <span style="width:140px"><span class="dot" style="background:${m.color}"></span>${escapeHtml(m.name)}</span>
+      <input type="number" step="0.01" min="0" data-member="${m.id}" placeholder="0,00" style="width:140px" value="${val}">
+    </div>`;
+  }).join("");
+  div.querySelectorAll("input").forEach((i) => i.addEventListener("input", updateEditSplitTotal));
+  updateEditSplitTotal();
+}
+
+function updateEditSplitTotal() {
+  const total = [...$("#edit-split-inputs").querySelectorAll("input")].reduce((s, i) => s + (parseFloat(i.value) || 0), 0);
+  const target = parseFloat($("#edit-amount").value) || 0;
+  const el = $("#edit-split-total");
+  el.textContent = `Total parts : ${fmtEUR(total)} / ${fmtEUR(target)}`;
+  el.style.color = Math.abs(total - target) < 0.01 ? "var(--green)" : "var(--red)";
+}
+
+$("#edit-split").addEventListener("change", renderEditSplitInputs);
+$("#edit-amount").addEventListener("input", () => {
+  if ($("#edit-split").value === "custom") updateEditSplitTotal();
+});
+$("#edit-cancel").addEventListener("click", closeEditModal);
+$("#edit-modal").addEventListener("click", (ev) => {
+  if (ev.target === $("#edit-modal")) closeEditModal();
+});
+$("#edit-expense-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const e = state.editingExpense;
+  if (!e) return;
+  const body = {
+    date: $("#edit-date").value,
+    label: $("#edit-label").value.trim(),
+    amount: parseFloat($("#edit-amount").value),
+    category_id: $("#edit-category").value ? parseInt($("#edit-category").value) : null,
+    paid_by: parseInt($("#edit-paidby").value),
+    account_id: null,
+    split_mode: $("#edit-split").value,
+  };
+  if (body.split_mode === "custom") {
+    const shares = [...$("#edit-split-inputs").querySelectorAll("input")].map((i) => ({
+      member_id: parseInt(i.dataset.member), amount: parseFloat(i.value) || 0,
+    })).filter((s) => s.amount > 0);
+    if (!shares.length) { alert("Renseigne au moins une part"); return; }
+    body.shares = shares;
+  }
+  try {
+    await api("/expenses/" + e.id, { method: "PUT", body: JSON.stringify(body) });
+    closeEditModal();
+    await loadAll();
+  } catch (err) { alert("Erreur : " + err.message); }
 });
 
 function renderSplitInputs() {
@@ -495,15 +549,11 @@ $("#expense-form").addEventListener("submit", async (ev) => {
     body.shares = shares;
   }
   try {
-    const editing = state.editingExpense;
-    await api(editing ? "/expenses/" + editing.id : "/expenses", {
-      method: editing ? "PUT" : "POST", body: JSON.stringify(body),
-    });
+    await api("/expenses", { method: "POST", body: JSON.stringify(body) });
     ev.target.reset();
     $("#exp-date").value = new Date().toISOString().slice(0, 10);
     // Réapplique la répartition par défaut après reset
     $("#exp-split").value = state.settings?.default_split_mode || "equal";
-    resetEditMode();
     renderSplitInputs();
     await loadAll();
   } catch (err) { alert("Erreur : " + err.message); }

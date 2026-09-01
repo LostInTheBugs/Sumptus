@@ -134,6 +134,18 @@ footer { text-align: center; color: var(--muted); font-size: 12px; padding: 14px
 .label-scroll { max-height: 420px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
 .label-scroll th { position: sticky; top: 0; background: var(--panel); z-index: 1; }
 
+/* Modal d'édition */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(8, 12, 20, .72);
+  display: flex; align-items: center; justify-content: center; z-index: 100; padding: 20px;
+}
+.modal {
+  background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+  padding: 20px 22px; width: 100%; max-width: 580px; max-height: 90vh; overflow-y: auto;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .55);
+}
+.modal h2 { font-size: 16px; margin-bottom: 14px; }
+
 /* Graphiques */
 .chart-box { position: relative; width: 100%; min-height: 300px; margin-top: 10px; }
 .chart-box canvas { max-height: 320px; }

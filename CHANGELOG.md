@@ -2,6 +2,11 @@
 
 All notable changes to DepensesMaison are documented in this file.
 
+## [2026.09.003] — 2026-09-01
+
+### Changed
+- Expense editing now opens in a modal overlay (the expense list stays visible behind it), closes on Cancel or backdrop click
+
 ## [2026.09.002] — 2026-09-01
 
 ### Added
