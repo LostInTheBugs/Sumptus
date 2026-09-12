@@ -1,0 +1,17 @@
+# Compose for the private LAN deployment (no Traefik, never exposed to the internet).
+# Usage: docker compose -f docker-compose.lan.yml up -d --build
+# (docker-compose.yml keeps the Traefik labels for the public demo)
+services:
+  sumptus:
+    build: .
+    image: sumptus:latest
+    container_name: sumptus
+    restart: unless-stopped
+    environment:
+      - PORT=${PORT:-8020}
+      - DB_PATH=/data/sumptus.db
+      - SEED_DEMO=${SEED_DEMO:-0}
+    volumes:
+      - ./data:/data
+    ports:
+      - "${PORT:-8020}:8020"

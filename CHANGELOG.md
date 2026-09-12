@@ -1,6 +1,22 @@
 # Changelog
 
-All notable changes to DepensesMaison are documented in this file.
+All notable changes to Sumptus are documented in this file.
+
+## [2026.09.012] — 2026-09-12
+
+Renamed to **Sumptus** — the app is now published as an open-source project with a public demo.
+
+### Added
+- Brand identity: Sumptus logo (emblem, wordmark, tagline), favicons, header badge
+- Built-in demo dataset (`SEED_DEMO=1`): fictional two-person household, ~24 months of expenses (inserted on an empty database only)
+- JSON backup: full export / restore from the Settings page (all-or-nothing import) + CSV export of the expense list
+- `GET /api/health` and `GET /api/version` endpoints
+- Windows desktop package (PyInstaller, `desktop/`) with user guides in FR / EN / DE / LU
+- Public demo compose (Traefik) + separate private LAN compose; the Docker image now ships the `VERSION` file
+
+### Changed
+- App renamed from "Dépenses du foyer" to **Sumptus**
+- Default SQLite file renamed to `sumptus.db` (was `depenses.db`)
 
 ## [2026.09.011] — 2026-09-12
 

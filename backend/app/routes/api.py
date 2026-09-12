@@ -1,9 +1,12 @@
-"""Routes API — membres, comptes, catégories, dépenses, balance, stats."""
+"""Routes API — membres, comptes, catégories, dépenses, balance, stats, sauvegarde."""
+import csv
+import io
 import json
 import sqlite3
 from datetime import date, datetime
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from ..db import get_conn
@@ -483,6 +486,203 @@ def update_label_categories(body: LabelCategoriesIn):
                   ("label_categories", json.dumps(clean, ensure_ascii=False)))
         c.commit()
     return {"mapping": clean}
+
+
+# ---------- Sauvegarde : export / import (JSON) + export CSV ----------
+
+EXPORT_SETTING_KEYS = ("default_split_mode", "default_shares", "label_categories")
+
+
+def _backup_filename(prefix: str, ext: str) -> str:
+    return f"{prefix}-{date.today().isoformat()}.{ext}"
+
+
+@router.get("/export")
+def export_data():
+    """Complete backup (JSON): members, accounts, categories, expenses with
+    their shares, and the managed settings. Re-importable via POST /import."""
+    with get_conn() as c:
+        data = {
+            "app": "sumptus",
+            "format": 1,
+            "exported_at": datetime.now().isoformat(timespec="seconds"),
+            "members": [dict(r) for r in c.execute("SELECT * FROM members ORDER BY id")],
+            "accounts": [dict(r) for r in c.execute("SELECT * FROM accounts ORDER BY id")],
+            "categories": [dict(r) for r in c.execute("SELECT * FROM categories ORDER BY id")],
+            "expenses": [],
+            "settings": {},
+        }
+        for r in c.execute("SELECT * FROM expenses ORDER BY id"):
+            e = dict(r)
+            e["shares"] = [
+                dict(s)
+                for s in c.execute(
+                    "SELECT member_id, amount FROM expense_shares WHERE expense_id = ? ORDER BY member_id",
+                    (r["id"],),
+                )
+            ]
+            data["expenses"].append(e)
+        for key in EXPORT_SETTING_KEYS:
+            row = c.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+            if row:
+                data["settings"][key] = row["value"]
+    return JSONResponse(
+        data,
+        headers={"Content-Disposition": f'attachment; filename="{_backup_filename("sumptus-backup", "json")}"'},
+    )
+
+
+@router.get("/export/csv")
+def export_csv():
+    """Expense list as CSV (semicolon-separated, UTF-8 with BOM for Excel)."""
+    with get_conn() as c:
+        rows = c.execute("""
+            SELECT e.date, e.label, e.description, e.amount,
+                   COALESCE(cat.name, '') AS category,
+                   COALESCE(m.name, '') AS paid_by,
+                   COALESCE(a.name, '') AS account,
+                   e.split_mode
+            FROM expenses e
+            LEFT JOIN categories cat ON cat.id = e.category_id
+            LEFT JOIN members m ON m.id = e.paid_by
+            LEFT JOIN accounts a ON a.id = e.account_id
+            ORDER BY e.date, e.id
+        """).fetchall()
+    buf = io.StringIO()
+    w = csv.writer(buf, delimiter=";")
+    w.writerow(["Date", "Libellé", "Description", "Montant (€)", "Catégorie", "Payé par", "Compte", "Répartition"])
+    for r in rows:
+        w.writerow([
+            r["date"], r["label"], r["description"], f"{r['amount']:.2f}".replace(".", ","),
+            r["category"], r["paid_by"], r["account"],
+            "part égale" if r["split_mode"] == "equal" else "personnalisée",
+        ])
+    content = "\ufeff" + buf.getvalue()
+    return Response(
+        content,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{_backup_filename("sumptus-depenses", "csv")}"'},
+    )
+
+
+class ImportIn(BaseModel):
+    app: str | None = None
+    format: int | None = None
+    members: list[dict] = []
+    accounts: list[dict] = []
+    categories: list[dict] = []
+    expenses: list[dict] = []
+    settings: dict = {}
+
+
+@router.post("/import")
+def import_data(body: ImportIn):
+    """Restore a JSON backup produced by GET /export.
+
+    REPLACES every current data set — the import is all-or-nothing: any
+    validation error rolls the whole transaction back and the existing
+    data is left untouched."""
+    if not body.members:
+        raise HTTPException(422, "Fichier de sauvegarde invalide (aucun membre)")
+    conn = get_conn()
+    try:
+        conn.isolation_level = None  # manual transaction control
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute("DELETE FROM expense_shares")
+        conn.execute("DELETE FROM expenses")
+        conn.execute("DELETE FROM accounts")
+        conn.execute("DELETE FROM members")
+        conn.execute("DELETE FROM categories")
+
+        member_ids: set[int] = set()
+        for m in body.members:
+            mid = int(m["id"])
+            member_ids.add(mid)
+            conn.execute("INSERT INTO members (id, name, color) VALUES (?, ?, ?)",
+                         (mid, str(m["name"]).strip(), str(m.get("color") or "#4f8ef7")))
+        account_ids: set[int] = set()
+        for a in body.accounts:
+            aid = int(a["id"])
+            account_ids.add(aid)
+            owner = a.get("owner_id")
+            conn.execute("INSERT INTO accounts (id, name, owner_id, type) VALUES (?, ?, ?, ?)",
+                         (aid, str(a["name"]).strip(),
+                          int(owner) if owner is not None else None,
+                          str(a.get("type") or "joint")))
+        category_ids: set[int] = set()
+        for cat in body.categories:
+            cid = int(cat["id"])
+            category_ids.add(cid)
+            conn.execute("INSERT INTO categories (id, name, icon, color) VALUES (?, ?, ?, ?)",
+                         (cid, str(cat["name"]).strip(), str(cat.get("icon") or "🧾"),
+                          str(cat.get("color") or "#4f8ef7")))
+
+        n_exp = 0
+        for e in body.expenses:
+            paid_by = int(e["paid_by"])
+            if paid_by not in member_ids:
+                raise ValueError(f"dépense {e.get('id')} : payeur inconnu")
+            cat_id = e.get("category_id")
+            if cat_id is not None and int(cat_id) not in category_ids:
+                raise ValueError(f"dépense {e.get('id')} : catégorie inconnue")
+            acc_id = e.get("account_id")
+            if acc_id is not None and int(acc_id) not in account_ids:
+                raise ValueError(f"dépense {e.get('id')} : compte inconnu")
+            split = e.get("split_mode") or "equal"
+            if split not in ("equal", "custom"):
+                split = "equal"
+            conn.execute(
+                """INSERT INTO expenses (id, date, label, description, amount, category_id,
+                                         paid_by, account_id, split_mode, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))""",
+                (int(e["id"]), str(e["date"]), str(e.get("label") or "").strip(),
+                 str(e.get("description") or ""), float(e["amount"]),
+                 int(cat_id) if cat_id is not None else None, paid_by,
+                 int(acc_id) if acc_id is not None else None, split, e.get("created_at")))
+            for s in e.get("shares") or []:
+                smid = int(s["member_id"])
+                if smid not in member_ids:
+                    raise ValueError(f"dépense {e.get('id')} : part d'un membre inconnu")
+                conn.execute("INSERT INTO expense_shares (expense_id, member_id, amount) VALUES (?, ?, ?)",
+                             (int(e["id"]), smid, float(s["amount"])))
+            n_exp += 1
+
+        # managed settings — re-validated before being stored
+        for key in EXPORT_SETTING_KEYS:
+            conn.execute("DELETE FROM settings WHERE key = ?", (key,))
+        mode = body.settings.get("default_split_mode")
+        if mode in ("equal", "custom"):
+            conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+                         ("default_split_mode", mode))
+        shares_raw = body.settings.get("default_shares")
+        if shares_raw:
+            parsed = json.loads(shares_raw) if isinstance(shares_raw, str) else shares_raw
+            if not isinstance(parsed, list):
+                raise ValueError("default_shares invalide")
+            conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+                         ("default_shares", json.dumps(parsed)))
+        labels_raw = body.settings.get("label_categories")
+        if labels_raw:
+            parsed = json.loads(labels_raw) if isinstance(labels_raw, str) else labels_raw
+            if not isinstance(parsed, dict):
+                raise ValueError("label_categories invalide")
+            clean = {str(k): int(v) for k, v in parsed.items()}
+            conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+                         ("label_categories", json.dumps(clean, ensure_ascii=False)))
+
+        conn.execute("COMMIT")
+    except Exception as exc:
+        try:
+            conn.execute("ROLLBACK")
+        except Exception:
+            pass
+        if isinstance(exc, HTTPException):
+            raise
+        raise HTTPException(422, f"Import refusé : {exc}")
+    finally:
+        conn.close()
+    return {"ok": True, "members": len(member_ids), "accounts": len(account_ids),
+            "categories": len(category_ids), "expenses": n_exp}
 
 
 # ---------- Stats ----------

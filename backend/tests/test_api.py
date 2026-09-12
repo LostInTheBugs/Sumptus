@@ -1,4 +1,4 @@
-"""Tests API DepensesMaison."""
+"""Tests API Sumptus."""
 import os
 import sys
 import tempfile
@@ -395,3 +395,84 @@ def test_stats_labels(client):
     k = labels[1]
     assert k["total"] == 20.0
     assert k["years"] == {"2025": 20.0}
+
+
+def test_health_and_version(client):
+    r = client.get("/api/health")
+    assert r.status_code == 200
+    j = r.json()
+    assert j["status"] == "ok"
+    assert j["app"] == "sumptus"
+    assert j["version"]
+    assert client.get("/api/version").json()["version"] == j["version"]
+
+
+def test_seed_demo(client):
+    from app import db as _db
+    from app.seed import seed_demo
+
+    with _db.get_conn() as conn:
+        res = seed_demo(conn)
+        conn.commit()
+    assert res["seeded"] is True
+    assert res["members"] == 2
+    assert res["expenses"] > 300
+    assert res["label_links"] >= 30
+
+    # jamais deux fois : une base déjà remplie est laissée intacte
+    with _db.get_conn() as conn:
+        res2 = seed_demo(conn)
+    assert res2["seeded"] is False
+
+    # cohérence globale : payé ≈ dû, liaisons servies par l'API
+    b = client.get("/api/balance").json()
+    assert len(b["members"]) == 2
+    total_paid = sum(m["paid"] for m in b["members"])
+    total_owed = sum(m["owed"] for m in b["members"])
+    assert abs(total_paid - total_owed) < 5.0
+    assert len(client.get("/api/label-categories").json()["mapping"]) >= 30
+    st = client.get("/api/stats").json()
+    assert st["totals"]["count"] == res["expenses"]
+
+
+def test_export_import_roundtrip(client):
+    f = _add_member(client, "Fred")
+    s = _add_member(client, "Sophie")
+    c = _add_cat(client, "Courses")
+    client.post("/api/expenses", json={
+        "date": "2026-08-01", "label": "Courses", "amount": 50.0,
+        "category_id": c["id"], "paid_by": f["id"]})
+    client.put("/api/label-categories", json={"mapping": {"Courses": c["id"]}})
+
+    export = client.get("/api/export").json()
+    assert export["app"] == "sumptus"
+    assert len(export["members"]) == 2
+    assert len(export["expenses"]) == 1
+    assert export["expenses"][0]["shares"]
+
+    # l'import REMPLACE tout : un intrus ajouté entre-temps disparaît
+    client.post("/api/members", json={"name": "Intrus"})
+    r = client.post("/api/import", json=export)
+    assert r.status_code == 200, r.text
+    assert r.json()["members"] == 2
+    names = [m["name"] for m in client.get("/api/members").json()]
+    assert names == ["Fred", "Sophie"]
+    assert client.get("/api/stats").json()["totals"]["count"] == 1
+    assert client.get("/api/label-categories").json()["mapping"] == {"Courses": c["id"]}
+
+    # export CSV (séparateur « ; », en-têtes français)
+    csv_resp = client.get("/api/export/csv")
+    assert csv_resp.status_code == 200
+    assert "Date;Libellé" in csv_resp.text
+    assert "Courses" in csv_resp.text
+
+    # sauvegarde sans membres -> 422, données intactes
+    assert client.post("/api/import", json={"members": []}).status_code == 422
+
+    # payeur inconnu -> 422 + rollback complet (les données restent)
+    bad = {k: v for k, v in export.items()}
+    bad["expenses"] = [dict(export["expenses"][0], paid_by=999)]
+    assert client.post("/api/import", json=bad).status_code == 422
+    assert client.get("/api/stats").json()["totals"]["count"] == 1
+    assert len(client.get("/api/members").json()) == 2
+

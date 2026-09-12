@@ -3,12 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Dépenses du foyer</title>
-<link rel="stylesheet" href="/static/style.css?v=2026.09.011">
+<title>Sumptus — Dépenses du foyer</title>
+<link rel="icon" href="/static/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="/static/brand/favicon.png">
+<link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png">
+<link rel="stylesheet" href="/static/style.css?v=2026.09.012">
 </head>
 <body>
 <header>
-  <h1>🏠 Dépenses du foyer</h1>
+  <h1><img class="brand-icon" src="/static/brand/sumptus-icon.png" alt="">Sumptus</h1>
   <nav>
     <button class="tab active" data-tab="dashboard">📊 Tableau de bord</button>
     <button class="tab" data-tab="add">➕ Ajouter</button>
@@ -189,6 +192,17 @@
       </form>
       <ul id="labelcat-list" class="chip-list list-scroll"></ul>
     </div>
+    <div class="panel">
+      <h2>💾 Sauvegarde</h2>
+      <p class="muted" style="margin-bottom:10px">Exportez toutes vos données dans un fichier, pour les conserver ou les transférer sur un autre ordinateur. L'import restaure une sauvegarde et remplace les données actuelles.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button id="backup-export" class="primary">⬇️ Exporter la sauvegarde (JSON)</button>
+        <button id="backup-csv">📄 Export CSV des dépenses</button>
+        <button id="backup-import-btn">📂 Importer une sauvegarde…</button>
+        <input type="file" id="backup-import" accept=".json,application/json" class="hidden">
+      </div>
+      <p id="backup-status" class="muted" style="margin-top:10px"></p>
+    </div>
   </section>
 </main>
 
@@ -233,7 +247,7 @@
   </div>
 </div>
 
-<script src="/static/vendor/chart.umd.min.js?v=2026.09.011"></script>
-<script src="/static/app.js?v=2026.09.011"></script>
+<script src="/static/vendor/chart.umd.min.js?v=2026.09.012"></script>
+<script src="/static/app.js?v=2026.09.012"></script>
 </body>
 </html>

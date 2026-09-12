@@ -1,4 +1,4 @@
-/* DepensesMaison — logique front */
+/* Sumptus — logique front */
 "use strict";
 
 const $ = (sel) => document.querySelector(sel);
@@ -68,7 +68,7 @@ document.querySelectorAll(".tab").forEach((btn) => {
 });
 
 /* ---------- Mode discret ---------- */
-const DISCREET_KEY = "dm_discreet";
+const DISCREET_KEY = "sumptus_discreet";
 
 function isDiscreet() {
   return document.body.classList.contains("discreet");
@@ -1139,6 +1139,85 @@ $("#lc-autofill").addEventListener("click", async () => {
     renderSettings();
     alert(`✨ ${added} liaison(s) ajoutée(s) depuis l'historique`);
   } catch (err) { alert("Erreur : " + err.message); }
+});
+
+/* ---------- Sauvegarde (export / import) ---------- */
+function isDesktop() {
+  return !!(window.pywebview && window.pywebview.api && window.pywebview.api.save_file);
+}
+
+function downloadText(filename, text, mime = "application/json") {
+  const blob = new Blob([text], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+/* Enregistre un fichier : dialogue natif « Enregistrer sous » dans l'app de
+   bureau (les téléchargements <a download> sont bloqués dans la WebView),
+   téléchargement classique dans le navigateur. Renvoie le chemin ou null. */
+async function saveTextFile(filename, text, mime = "application/json") {
+  if (isDesktop()) {
+    try {
+      const res = await window.pywebview.api.save_file(filename, text);
+      if (res && res.ok) return res.path || filename;
+      return null;
+    } catch (e) { /* dialogue indisponible -> repli navigateur */ }
+  }
+  downloadText(filename, text, mime);
+  return filename;
+}
+
+$("#backup-export").addEventListener("click", async () => {
+  const st = $("#backup-status");
+  st.textContent = "Export en cours…";
+  try {
+    const res = await fetch("/api/export");
+    if (!res.ok) throw new Error(res.statusText);
+    const text = await res.text();
+    const n = (JSON.parse(text).expenses || []).length;
+    const day = new Date().toISOString().slice(0, 10);
+    const saved = await saveTextFile(`sumptus-backup-${day}.json`, text);
+    st.textContent = saved
+      ? `✅ Sauvegarde exportée (${n} dépense(s)) : ${saved}`
+      : "Export annulé.";
+  } catch (err) { st.textContent = "Erreur : " + err.message; }
+});
+
+$("#backup-csv").addEventListener("click", async () => {
+  const st = $("#backup-status");
+  st.textContent = "Export en cours…";
+  try {
+    const res = await fetch("/api/export/csv");
+    if (!res.ok) throw new Error(res.statusText);
+    const text = await res.text();
+    const day = new Date().toISOString().slice(0, 10);
+    const saved = await saveTextFile(`sumptus-depenses-${day}.csv`, text, "text/csv");
+    st.textContent = saved ? `✅ CSV exporté : ${saved}` : "Export annulé.";
+  } catch (err) { st.textContent = "Erreur : " + err.message; }
+});
+
+$("#backup-import-btn").addEventListener("click", () => $("#backup-import").click());
+$("#backup-import").addEventListener("change", async (ev) => {
+  const file = ev.target.files[0];
+  ev.target.value = "";
+  if (!file) return;
+  const st = $("#backup-status");
+  try {
+    const text = await file.text();
+    const data = JSON.parse(text);
+    const n = Array.isArray(data.expenses) ? data.expenses.length : "?";
+    if (!confirm(`Importer cette sauvegarde ?\n\n${n} dépense(s) seront restaurées et TOUTES les données actuelles seront remplacées. Cette action est irréversible.`)) return;
+    st.textContent = "Import en cours…";
+    const res = await api("/import", { method: "POST", body: text });
+    st.textContent = `✅ Sauvegarde restaurée : ${res.members} membre(s), ${res.expenses} dépense(s).`;
+    await loadAll();
+  } catch (err) { st.textContent = "Erreur : " + err.message; }
 });
 
 /* ---------- Détails : toggle Par année / Par mois + filtre libellés ---------- */

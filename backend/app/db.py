@@ -3,7 +3,7 @@ import os
 import sqlite3
 from pathlib import Path
 
-DB_PATH = os.environ.get("DB_PATH", str(Path(__file__).resolve().parent.parent / "data" / "depenses.db"))
+DB_PATH = os.environ.get("DB_PATH", str(Path(__file__).resolve().parent.parent / "data" / "sumptus.db"))
 
 
 def get_conn() -> sqlite3.Connection:

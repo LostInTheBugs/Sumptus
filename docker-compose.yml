@@ -1,12 +1,33 @@
+# Compose for the public DEMO deployment (Traefik + Let's Encrypt) — demo data only.
+# Usage: docker compose up -d --build   (after the Cloudflare DNS record exists)
 services:
-  app:
+  sumptus:
     build: .
-    container_name: depenses-maison
+    image: sumptus:latest
+    container_name: sumptus-demo
     restart: unless-stopped
     environment:
-      - PORT=${PORT:-8020}
-      - DB_PATH=/data/depenses.db
+      - PORT=8020
+      - DB_PATH=/data/sumptus.db
+      - SEED_DEMO=${SEED_DEMO:-1}
     volumes:
       - ./data:/data
-    ports:
-      - "${PORT:-8020}:${PORT:-8020}"
+    networks:
+      - traefik-public
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik-public
+      - traefik.http.middlewares.sumptus-redirect.redirectscheme.permanent=true
+      - traefik.http.middlewares.sumptus-redirect.redirectscheme.scheme=https
+      - traefik.http.routers.sumptus-web.rule=Host(`${DOMAIN:-your-domain.example.com}`)
+      - traefik.http.routers.sumptus-web.entrypoints=web
+      - traefik.http.routers.sumptus-web.middlewares=sumptus-redirect
+      - traefik.http.routers.sumptus-web-secure.rule=Host(`${DOMAIN:-your-domain.example.com}`)
+      - traefik.http.routers.sumptus-web-secure.entrypoints=websecure
+      - traefik.http.routers.sumptus-web-secure.tls=true
+      - traefik.http.routers.sumptus-web-secure.tls.certresolver=letsencrypt
+      - traefik.http.services.sumptus-web.loadbalancer.server.port=8020
+
+networks:
+  traefik-public:
+    external: true

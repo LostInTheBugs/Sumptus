@@ -1,0 +1,92 @@
+name: desktop-build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'desktop/**'
+      - 'backend/**'
+      - 'VERSION'
+      - '.github/workflows/desktop-build.yml'
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r backend/requirements.txt pyinstaller pywebview
+
+      - name: Build Sumptus.exe
+        run: pyinstaller --clean --noconfirm desktop/sumptus.spec
+
+      - name: Smoke test (server responds, UI served)
+        shell: pwsh
+        run: |
+          $env:SUMPTUS_NO_WINDOW = '1'
+          $p = Start-Process -FilePath dist\Sumptus\Sumptus.exe -PassThru
+          $line = ''
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep -Seconds 2
+            if ($p.HasExited) { Write-Host "launcher exited early, code $($p.ExitCode)"; break }
+            if (Test-Path dist\Sumptus\url.txt) {
+              $line = (Get-Content dist\Sumptus\url.txt -First 1).Trim()
+              if ($line) { break }
+            }
+          }
+          if (Test-Path dist\Sumptus\error.log) { Write-Host '--- error.log ---'; Get-Content dist\Sumptus\error.log }
+          Write-Host "launcher url: $line"
+          if (-not $line -or -not $line.StartsWith('http://127.0.0.1:')) { throw "launcher did not start" }
+          $base = $line.TrimEnd('/')
+          $resp = Invoke-WebRequest -Uri "$base/api/health" -UseBasicParsing -TimeoutSec 15
+          Write-Host "health response: $($resp.Content)"
+          if ($resp.StatusCode -ne 200 -or $resp.Content -notmatch 'sumptus') { throw "API not responding" }
+          $ui = (Invoke-WebRequest -Uri "$base/" -UseBasicParsing -TimeoutSec 15).Content
+          if ($ui -notmatch 'Sumptus') { throw "UI not served from bundle" }
+          Write-Host "UI check OK"
+          if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+
+      - name: Debug files (always)
+        if: always()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path debug | Out-Null
+          Copy-Item dist\Sumptus\url.txt debug\ -ErrorAction SilentlyContinue
+          Copy-Item dist\Sumptus\error.log debug\ -ErrorAction SilentlyContinue
+          Get-ChildItem debug -ErrorAction SilentlyContinue | Select-Object Name, Length
+
+      - name: Upload debug files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SumptusDesktop-debug
+          path: debug/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Package
+        shell: pwsh
+        run: |
+          Remove-Item dist\Sumptus\url.txt -ErrorAction SilentlyContinue
+          Remove-Item dist\Sumptus\error.log -ErrorAction SilentlyContinue
+          Remove-Item dist\Sumptus\data -Recurse -Force -ErrorAction SilentlyContinue
+          Copy-Item desktop\LISEZ-MOI.txt dist\Sumptus\
+          Copy-Item desktop\README.txt dist\Sumptus\
+          Copy-Item desktop\LIESMICH.txt dist\Sumptus\
+          Copy-Item desktop\LIES-MICH.txt dist\Sumptus\
+          Compress-Archive -Path dist\Sumptus -DestinationPath Sumptus-Windows.zip -Force
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SumptusDesktop-windows
+          path: Sumptus-Windows.zip
+          retention-days: 90

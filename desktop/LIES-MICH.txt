@@ -1,0 +1,83 @@
+SUMPTUS — DESKTOP-APPLIKATIOUN (Windows)
+========================================
+
+🌍 Aner Sproochen: Français → LISEZ-MOI.txt · English → README.txt ·
+   Deutsch → LIESMICH.txt
+
+D'Compten vum Stot op ÄREM eegenen Computer: wie wat bezuelt huet, wie wiem
+wat schëlleg ass, a wou d'Geld higeht. Kee Server, kee Konto online, keng
+Verbindung néideg: Är Daten verloossen den Apparat net.
+
+INSTALLATIOUN (2 Minutten, ouni Installateur)
+---------------------------------------------
+1. Entpakt « Sumptus-Windows.zip », wou Dir wëllt (zum Beispill:
+   Dokumenter\Sumptus). Vermeit « Program Files », Windows blockéiert do
+   d'Schreiweprozedur vun den Daten.
+2. Duebelklick op « Sumptus.exe ».
+
+   Éischten Start: Windows weist eventuell « Windows huet Ären PC
+   protegéiert » (SmartScreen — normal fir eng net-signéiert Applikatioun).
+   Klickt op « Weider Informatiounen » an dann « Wéi och ëmmer ausféieren ».
+
+   Windows Defender mellt eventuell en Trojaner: dat ass e bekannten
+   FALSCHE POSITIVE bei net-signéierten Applikatiounen. Klickt op d'Meldung
+   → « Aktiounen » → « Op dem Apparat zouloossen ».
+
+3. D'Sumptus-Fënster geet op mam Tableau de bord.
+
+ÉISCHT SCHRËTT
+--------------
+D'Applikatioun start eidel (keng Demo-Daten). Fir unzefänken:
+   1. ⚙️ Astellungen → « Memberen »: setzt d'Membere vum Stot derbäi
+      (Virnumm);
+   2. « Konten »: setzt Är Konten derbäi (gemeinsamt Konto, perséinlech…);
+   3. « Kategorien »: passt d'Lëscht un, wann néideg;
+   4. ➕ Derbäisetzen: erfaasst Ausgaben — wie bezuelt huet, an d'Aufdeelung
+      (gläich oder individuell).
+
+Den 📊 Tableau de bord weist d'Bilanz — wie bezuelt huet, wie wem wat
+schëlleg ass, an d'Remboursementer déi doraus folgen. D'🔍 Détails weisen,
+wou d'Geld higeht (no Kategorie, Mount, Libellé) an de 🙈 Modus discret
+verstoppt all Beträg.
+
+ÄR DATEN
+--------
+Alles läit am Dossier « data » niewent Sumptus.exe:
+   - sumptus.db : d'Datebank (Memberen, Ausgaben, Kategorien…).
+
+Sécherung = kopéiert dësen Dossier « data » heiansdo op en USB-Stick oder
+eng extern Plack. Restauratioun = den Dossier zréck op seng Plaz kopéieren.
+
+SÉCHERUNG (an der Applikatioun)
+-------------------------------
+⚙️ Réglages → « 💾 Sauvegarde » (d'Interface ass op Franséisch):
+   - « Exporter la sauvegarde (JSON) » : späichert eng Datei mat ALLEN Ären
+     Daten — bewaart se sécher;
+   - « Importer une sauvegarde… » : stellt eng exportéiert Datei erëm hier
+     (Opgepasst: ersetzt déi aktuell Daten);
+   - « Export CSV des dépenses » : eng Tabell fir Excel oder LibreOffice.
+
+DATENPROTECTIOUN
+----------------
+Näischt gëtt an d'Internet geschéckt. D'Daten verloossen den Apparat ni.
+
+ZOUMAACHEN
+----------
+Maacht d'Fënster zou (d'Kräiz). D'Applikatioun hält op — keen
+Hannergrondservice bleift aktiv.
+
+PROBLEMER
+---------
+- « Windows huet Ären PC protegéiert »: normal (net-signéiert Applikatioun),
+  kuckt Punkt 2.
+- D'Fënster geet net op: préift, ob en Antivirus Sumptus.exe blockéiert, a
+  start nei.
+- Vun Null ufänken: Applikatioun zoumaachen an den Dossier « data » läschen
+  (⚠️ alles gëtt geläscht — mécht virdrun eng Sécherung, wann néideg).
+- Computer wiesselen: kopéiert den Dossier « data » niewent déi nei
+  Sumptus.exe.
+
+⚠️ Experimentell Applikatioun — nëmmen fir Demonstratiounszwecker, ouni
+Garantie.
+
+MIT-Lizenz — Quellcode: github.com/LostInTheBugs/Sumptus
