@@ -2,6 +2,18 @@
 
 All notable changes to DepensesMaison are documented in this file.
 
+## [2026.09.010] — 2026-09-12
+
+### Added
+- Label field (add form and edit modal) is now a combobox: click it to browse every existing label (most used first), or type to filter — matching ignores case and accents ("crem" finds "La Cremaillère"), the matching part is highlighted and each suggestion shows its usage count
+- Keyboard support: ↓/↑ to move through suggestions, Enter to pick, Escape to close
+- Free text still works: a label that does not exist yet is simply created on save
+
+### Fixed
+- "Payé par" select had no selection on first page load (submitting without touching it sent `paid_by: null` and failed with an unreadable 422) — it now defaults to the first member
+- API error messages are now readable: FastAPI validation details are formatted (`champ : message`) instead of showing "[object Object]"
+- VERSION file and FastAPI app version were still 2026.08.003 (stale since the August releases), now aligned with the current version
+
 ## [2026.09.009] — 2026-09-01
 
 ### Added

@@ -42,7 +42,13 @@ async function api(path, opts = {}) {
   });
   if (!res.ok) {
     let msg = res.statusText;
-    try { msg = (await res.json()).detail || msg; } catch (e) {}
+    try {
+      const data = await res.json();
+      if (typeof data.detail === "string") msg = data.detail;
+      else if (Array.isArray(data.detail)) {
+        msg = data.detail.map((d) => `${(d.loc || []).slice(1).join(".")} : ${d.msg}`).join(" · ");
+      } else if (data.detail) msg = JSON.stringify(data.detail);
+    } catch (e) {}
     throw new Error(msg);
   }
   return res.status === 204 ? null : res.json();
@@ -391,6 +397,7 @@ function renderExpenses() {
   const payVal = keep(paySel);
   paySel.innerHTML = state.members.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join("");
   paySel.value = payVal;
+  if (!paySel.value && paySel.options.length) paySel.selectedIndex = 0; // défaut : premier membre (sinon submit sans payeur → 422)
 
   renderSplitInputs();
 
@@ -1046,6 +1053,128 @@ $("#label-search").addEventListener("input", (e) => {
   state.dashLabelFilter = e.target.value;
   renderDashLabels();
 });
+
+/* ---------- Combobox libellé : écrire un nouveau libellé OU en choisir un existant ---------- */
+function normLabel(s) {
+  return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+/* Position [début, fin] de q (déjà normalisé) dans le libellé, ou null. Insensible casse/accents. */
+function matchRange(label, q) {
+  const cps = [...label];
+  const starts = [];
+  const map = []; // caractère normalisé → index du code point d'origine
+  let off = 0;
+  for (let k = 0; k < cps.length; k++) {
+    starts.push(off);
+    off += cps[k].length;
+    for (const ch of normLabel(cps[k])) map.push({ ch, k });
+  }
+  const pos = map.map((x) => x.ch).join("").indexOf(q);
+  if (pos === -1) return null;
+  const kEnd = map[pos + q.length - 1].k;
+  return [starts[map[pos].k], starts[kEnd] + cps[kEnd].length];
+}
+
+function highlightLabel(label, query) {
+  const q = normLabel(query).trim();
+  const r = q ? matchRange(label, q) : null;
+  if (!r) return escapeHtml(label);
+  return escapeHtml(label.slice(0, r[0])) + "<b>" + escapeHtml(label.slice(r[0], r[1])) + "</b>" +
+    escapeHtml(label.slice(r[1]));
+}
+
+/* Libellés existants filtrés par la saisie : correspondances en début d'abord, puis les plus utilisés. */
+function suggestLabels(query) {
+  const q = normLabel(query).trim();
+  const all = state.labels || [];
+  if (!q) return all.slice().sort((a, b) => b.count - a.count);
+  const hit = [];
+  for (const l of all) {
+    const idx = normLabel(l.label).indexOf(q);
+    if (idx !== -1) hit.push({ l, idx });
+  }
+  hit.sort((a, b) => (a.idx === 0 ? 0 : 1) - (b.idx === 0 ? 0 : 1) ||
+    (b.l.count - a.l.count) || a.l.label.localeCompare(b.l.label, "fr"));
+  return hit.map((x) => x.l);
+}
+
+function attachLabelCombo(input, list) {
+  let items = [];
+  let activeIdx = -1;
+
+  const isOpen = () => !list.classList.contains("hidden");
+
+  function close() {
+    list.classList.add("hidden");
+    list.innerHTML = "";
+    items = [];
+    activeIdx = -1;
+  }
+
+  function setActive(i) {
+    activeIdx = i;
+    list.querySelectorAll(".combo-item").forEach((el, k) => el.classList.toggle("active", k === i));
+    if (i >= 0) list.querySelectorAll(".combo-item")[i]?.scrollIntoView({ block: "nearest" });
+  }
+
+  function open() {
+    items = suggestLabels(input.value);
+    if (!items.length) { close(); return; }
+    list.innerHTML = items.map((l, i) => `
+      <div class="combo-item" role="option" data-idx="${i}" title="${escapeHtml(l.label)}">
+        <span class="combo-text">${highlightLabel(l.label, input.value)}</span>
+        <span class="combo-meta">${l.count}×</span>
+      </div>`).join("");
+    list.classList.remove("hidden");
+    activeIdx = -1;
+  }
+
+  function pick(i) {
+    const it = items[i];
+    if (!it) return;
+    input.value = it.label;
+    close();
+    input.focus();
+  }
+
+  // mousedown : garde le focus dans l'input pendant le clic sur une suggestion
+  list.addEventListener("mousedown", (ev) => ev.preventDefault());
+  list.addEventListener("mouseover", (ev) => {
+    const el = ev.target.closest(".combo-item");
+    if (el) setActive(parseInt(el.dataset.idx, 10));
+  });
+  list.addEventListener("click", (ev) => {
+    const el = ev.target.closest(".combo-item");
+    if (el) { ev.preventDefault(); pick(parseInt(el.dataset.idx, 10)); }
+  });
+
+  input.addEventListener("focus", open);
+  input.addEventListener("click", () => { if (!isOpen()) open(); });
+  input.addEventListener("input", open);
+  input.addEventListener("keydown", (ev) => {
+    if (ev.key === "ArrowDown") {
+      ev.preventDefault();
+      if (!isOpen()) { open(); if (isOpen()) setActive(0); }
+      else setActive(Math.min(activeIdx + 1, items.length - 1));
+    } else if (ev.key === "ArrowUp") {
+      ev.preventDefault();
+      if (!isOpen()) { open(); if (isOpen()) setActive(items.length - 1); }
+      else setActive(Math.max(activeIdx - 1, 0));
+    } else if (ev.key === "Enter") {
+      if (isOpen() && activeIdx >= 0) { ev.preventDefault(); pick(activeIdx); }
+    } else if (ev.key === "Escape" || ev.key === "Tab") {
+      close();
+    }
+  });
+  document.addEventListener("mousedown", (ev) => {
+    if (isOpen() && !list.contains(ev.target) && ev.target !== input) close();
+  });
+  window.addEventListener("blur", close);
+}
+
+attachLabelCombo($("#exp-label"), $("#exp-label-list"));
+attachLabelCombo($("#edit-label"), $("#edit-label-list"));
 
 /* ---------- Utils ---------- */
 function escapeHtml(s) {

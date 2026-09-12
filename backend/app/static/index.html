@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Dépenses du foyer</title>
-<link rel="stylesheet" href="/static/style.css?v=2026.09.009">
+<link rel="stylesheet" href="/static/style.css?v=2026.09.010">
 </head>
 <body>
 <header>
@@ -63,7 +63,12 @@
       <form id="expense-form">
         <div class="form-grid">
           <label>Date <input type="date" id="exp-date" required></label>
-          <label>Libellé <input type="text" id="exp-label" placeholder="Courses Leclerc…" required></label>
+          <label>Libellé
+            <span class="combo">
+              <input type="text" id="exp-label" placeholder="Courses Leclerc…" required autocomplete="off">
+              <div class="combo-list hidden" id="exp-label-list" role="listbox"></div>
+            </span>
+          </label>
           <label class="full">Description <textarea id="exp-description" rows="3" placeholder="Détail (facultatif)"></textarea></label>
           <label>Montant (€) <input type="number" id="exp-amount" step="0.01" min="0.01" placeholder="42,50" required></label>
           <label>Catégorie <select id="exp-category"></select></label>
@@ -184,7 +189,12 @@
     <form id="edit-expense-form">
       <div class="form-grid">
         <label>Date <input type="date" id="edit-date" required></label>
-        <label>Libellé <input type="text" id="edit-label" required></label>
+        <label>Libellé
+          <span class="combo">
+            <input type="text" id="edit-label" required autocomplete="off">
+            <div class="combo-list hidden" id="edit-label-list" role="listbox"></div>
+          </span>
+        </label>
         <label class="full">Description <textarea id="edit-description" rows="4" placeholder="Détail (facultatif)"></textarea></label>
         <label>Montant (€) <input type="number" id="edit-amount" step="0.01" min="0.01" required></label>
         <label>Catégorie <select id="edit-category"></select></label>
@@ -209,7 +219,7 @@
   </div>
 </div>
 
-<script src="/static/vendor/chart.umd.min.js?v=2026.09.009"></script>
-<script src="/static/app.js?v=2026.09.009"></script>
+<script src="/static/vendor/chart.umd.min.js?v=2026.09.010"></script>
+<script src="/static/app.js?v=2026.09.010"></script>
 </body>
 </html>
