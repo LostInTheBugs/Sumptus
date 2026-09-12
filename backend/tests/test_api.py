@@ -349,6 +349,29 @@ def test_settings_dashboard_panels(client):
     assert r.status_code == 422
 
 
+def test_label_categories(client):
+    c = _add_cat(client, "Courses")
+    # vide au départ
+    assert client.get("/api/label-categories").json() == {"mapping": {}}
+    # PUT puis GET
+    r = client.put("/api/label-categories", json={"mapping": {"Boulangerie": c["id"], "Kebab": c["id"]}})
+    assert r.status_code == 200, r.text
+    assert client.get("/api/label-categories").json()["mapping"] == {"Boulangerie": c["id"], "Kebab": c["id"]}
+    # remplacement complet (PUT écrase)
+    r = client.put("/api/label-categories", json={"mapping": {"Boulangerie": c["id"]}})
+    assert r.json()["mapping"] == {"Boulangerie": c["id"]}
+    # libellés vides/espaces ignorés, espaces autour nettoyés
+    r = client.put("/api/label-categories", json={"mapping": {"   ": c["id"], "  Ok  ": c["id"]}})
+    assert r.json()["mapping"] == {"Ok": c["id"]}
+    # un PUT /settings (répartition) ne touche pas aux liaisons
+    f = _add_member(client, "Fred")
+    client.put("/api/settings", json={"default_split_mode": "equal"})
+    assert client.get("/api/label-categories").json()["mapping"] == {"Ok": c["id"]}
+    # persistance après édition d'une dépense
+    _add_exp(client, "2026-08-01", 10.0, c, f)
+    assert client.get("/api/label-categories").json()["mapping"] == {"Ok": c["id"]}
+
+
 def test_stats_labels(client):
     f = _add_member(client, "Fred")
     c = _add_cat(client, "Courses")

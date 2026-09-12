@@ -444,6 +444,47 @@ def update_settings(body: SettingsIn):
             "dashboard_panels": body.dashboard_panels}
 
 
+# ---------- Liaisons libellé → catégorie ----------
+
+class LabelCategoriesIn(BaseModel):
+    mapping: dict[str, int] = {}
+
+
+@router.get("/label-categories")
+def get_label_categories():
+    """Liaisons libellé → catégorie (catégorie présélectionnée quand on saisit ce libellé)."""
+    with get_conn() as c:
+        raw = _get_setting(c, "label_categories", "{}")
+    try:
+        mapping = json.loads(raw)
+        if not isinstance(mapping, dict):
+            mapping = {}
+    except json.JSONDecodeError:
+        mapping = {}
+    out: dict[str, int] = {}
+    for k, v in mapping.items():
+        try:
+            out[str(k)] = int(v)
+        except (TypeError, ValueError):
+            continue
+    return {"mapping": out}
+
+
+@router.put("/label-categories")
+def update_label_categories(body: LabelCategoriesIn):
+    clean: dict[str, int] = {}
+    for label, cid in body.mapping.items():
+        label = str(label).strip()
+        if not label or len(label) > 200:
+            continue  # même limite que le champ libellé des dépenses
+        clean[label] = int(cid)
+    with get_conn() as c:
+        c.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+                  ("label_categories", json.dumps(clean, ensure_ascii=False)))
+        c.commit()
+    return {"mapping": clean}
+
+
 # ---------- Stats ----------
 
 @router.get("/stats/analytics")

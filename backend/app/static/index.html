@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Dépenses du foyer</title>
-<link rel="stylesheet" href="/static/style.css?v=2026.09.010">
+<link rel="stylesheet" href="/static/style.css?v=2026.09.011">
 </head>
 <body>
 <header>
@@ -175,6 +175,20 @@
       </form>
       <ul id="category-list" class="chip-list"></ul>
     </div>
+    <div class="panel">
+      <h2>🔗 Libellés → catégories <span class="period" id="labelcat-count"></span></h2>
+      <p class="muted" style="margin-bottom:10px">Quand tu saisis un de ces libellés dans une dépense, la catégorie liée est présélectionnée (modifiable pour chaque dépense).</p>
+      <form id="labelcat-form" class="inline-form">
+        <span class="combo" style="flex:1;min-width:200px">
+          <input type="text" id="lc-label" placeholder="Libellé" required autocomplete="off">
+          <div class="combo-list hidden" id="lc-label-list" role="listbox"></div>
+        </span>
+        <select id="lc-category" required></select>
+        <button type="submit" class="primary">Lier</button>
+        <button type="button" id="lc-autofill" title="Créer les liaisons manquantes d'après la catégorie la plus utilisée dans l'historique (ne remplace pas les liaisons existantes)">✨ Depuis l'historique</button>
+      </form>
+      <ul id="labelcat-list" class="chip-list list-scroll"></ul>
+    </div>
   </section>
 </main>
 
@@ -219,7 +233,7 @@
   </div>
 </div>
 
-<script src="/static/vendor/chart.umd.min.js?v=2026.09.010"></script>
-<script src="/static/app.js?v=2026.09.010"></script>
+<script src="/static/vendor/chart.umd.min.js?v=2026.09.011"></script>
+<script src="/static/app.js?v=2026.09.011"></script>
 </body>
 </html>

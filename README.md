@@ -5,6 +5,7 @@ Small self-hosted web app to track household expenses: who paid what, the balanc
 ## Features
 
 - **Expenses** — date, label, amount, category, paid by (member), split equal or custom
+- **Label combobox** — in the add/edit forms, browse or type-to-filter existing labels (accent-insensitive); label → category links (managed in settings, with one-click fill from history) preselect the category
 - **Balance** — per-member paid vs owed, net debt settlement (who owes whom, how much)
 - **Stats** — totals, per-category breakdown, per-month chart
 - **Default split** — configure the default repartition (equal or custom percentages) in settings, overridable per expense
@@ -50,6 +51,7 @@ docker compose up -d --build
 | DELETE | `/api/expenses/{id}` | Delete expense |
 | GET | `/api/balance` | Balances + net debts |
 | GET | `/api/stats?month=YYYY-MM` | Totals, per category, per month |
+| GET/PUT | `/api/label-categories` | Label → category links (default category when a label is picked) |
 
 ## Project structure
 

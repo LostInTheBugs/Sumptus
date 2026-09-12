@@ -2,6 +2,19 @@
 
 All notable changes to DepensesMaison are documented in this file.
 
+## [2026.09.011] — 2026-09-12
+
+### Added
+- Settings: new "Labels → categories" panel — link a label to a category (add, edit, delete), plus a one-click "✨ From history" button that creates the missing links using each label's most used category (ambiguous histories below 60% are skipped, existing links are never overwritten)
+- Picking (or typing) a label now preselects its linked category in the add form and the edit modal — still freely changeable per expense
+- Label matching also treats œ/æ as oe/ae ("boeuf" finds "Le Bœuf d'or")
+
+### Fixed
+- A mis-encoded label (`Le Bœuf d'or`, œ stored as a raw 0x9C byte) was repaired in the database, along with its link
+
+### Changed
+- `GET/PUT /api/label-categories` expose the links (stored in the settings table under the `label_categories` key)
+
 ## [2026.09.010] — 2026-09-12
 
 ### Added

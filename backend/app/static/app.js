@@ -11,6 +11,7 @@ const state = {
   balance: null,
   stats: null,
   settings: { default_split_mode: "equal", default_shares: [] },
+  labelCategories: {},
   filterMonth: null,
   editingExpense: null,
   labels: [],
@@ -92,9 +93,9 @@ $("#discreet-toggle").addEventListener("click", () => setDiscreet(!isDiscreet())
 
 /* ---------- Chargement global ---------- */
 async function loadAll() {
-  const [members, accounts, categories, expenses, balance, stats, settings, labels] = await Promise.all([
+  const [members, accounts, categories, expenses, balance, stats, settings, labels, labelCats] = await Promise.all([
     api("/members"), api("/accounts"), api("/categories"), api("/expenses"),
-    api("/balance"), api("/stats"), api("/settings"), api("/stats/labels"),
+    api("/balance"), api("/stats"), api("/settings"), api("/stats/labels"), api("/label-categories"),
   ]);
   state.members = members;
   state.accounts = accounts;
@@ -104,6 +105,7 @@ async function loadAll() {
   state.stats = stats;
   state.settings = settings;
   state.labels = labels;
+  state.labelCategories = labelCats.mapping || {};
   renderAll();
 }
 
@@ -974,6 +976,61 @@ function renderSettings() {
       } catch (err) { alert("Erreur : " + err.message); }
     });
   }));
+
+  // Libellés → catégories
+  const lcCatSel = $("#lc-category");
+  lcCatSel.innerHTML = '<option value="">— catégorie —</option>' +
+    state.categories.map((c) => `<option value="${c.id}">${c.icon} ${escapeHtml(c.name)}</option>`).join("");
+  const lcMap = state.labelCategories || {};
+  const lcLabels = Object.keys(lcMap).sort((a, b) => a.localeCompare(b, "fr"));
+  $("#labelcat-count").textContent = lcLabels.length ? `${lcLabels.length} liaison(s)` : "aucune liaison";
+  const lcList = $("#labelcat-list");
+  lcList.innerHTML = lcLabels.length
+    ? lcLabels.map((label) => {
+        const lcCat = state.categories.find((c) => c.id === lcMap[label]);
+        return `<li><span style="flex:1">${escapeHtml(label)}</span>
+          <span class="muted">${lcCat ? `${lcCat.icon} ${escapeHtml(lcCat.name)}` : "⚠️ catégorie supprimée"}</span>
+          <span class="row-actions"><button class="small" data-lcedit="${escapeHtml(label)}" title="Modifier">✏️</button>
+          <button class="danger" data-lcdel="${escapeHtml(label)}" title="Supprimer">✕</button></span></li>`;
+      }).join("")
+    : '<li class="muted">Aucune liaison — utilise « ✨ Depuis l\'historique » ou lie un libellé à la main.</li>';
+  lcList.querySelectorAll("[data-lcdel]").forEach((b) => b.addEventListener("click", async () => {
+    const label = b.dataset.lcdel;
+    if (!confirm(`Supprimer la liaison « ${label} » ?`)) return;
+    const next = { ...lcMap };
+    delete next[label];
+    try {
+      const res = await api("/label-categories", { method: "PUT", body: JSON.stringify({ mapping: next }) });
+      state.labelCategories = res.mapping;
+      renderSettings();
+    } catch (err) { alert("Erreur : " + err.message); }
+  }));
+  lcList.querySelectorAll("[data-lcedit]").forEach((b) => b.addEventListener("click", () => {
+    const label = b.dataset.lcedit;
+    const lcCat = state.categories.find((c) => c.id === lcMap[label]);
+    const li = b.closest("li");
+    li.innerHTML = `
+      <form class="inline-form" data-edit-lc="${escapeHtml(label)}" style="flex:1;margin:0">
+        <input type="text" value="${escapeHtml(label)}" style="flex:1" required>
+        <select>${state.categories.map((c) =>
+          `<option value="${c.id}" ${lcCat && lcCat.id === c.id ? "selected" : ""}>${c.icon} ${escapeHtml(c.name)}</option>`).join("")}</select>
+        <button type="submit" class="primary">OK</button>
+        <button type="button" class="small" data-cancel>Annuler</button>
+      </form>`;
+    li.querySelector("[data-cancel]").addEventListener("click", renderSettings);
+    li.querySelector("form").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const [nameIn, catIn] = ev.target.querySelectorAll("input,select");
+      const next = { ...lcMap };
+      delete next[label];
+      next[nameIn.value.trim()] = parseInt(catIn.value, 10);
+      try {
+        const res = await api("/label-categories", { method: "PUT", body: JSON.stringify({ mapping: next }) });
+        state.labelCategories = res.mapping;
+        renderSettings();
+      } catch (err) { alert("Erreur : " + err.message); }
+    });
+  }));
 }
 
 function updateSettingsSharesTotal() {
@@ -1040,6 +1097,50 @@ $("#category-form").addEventListener("submit", async (ev) => {
   } catch (err) { alert("Erreur : " + err.message); }
 });
 
+/* ---------- Liaisons libellé → catégorie (Réglages) ---------- */
+$("#labelcat-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const label = $("#lc-label").value.trim();
+  const cid = $("#lc-category").value;
+  if (!label || !cid) return;
+  const next = { ...(state.labelCategories || {}) };
+  next[label] = parseInt(cid, 10);
+  try {
+    const res = await api("/label-categories", { method: "PUT", body: JSON.stringify({ mapping: next }) });
+    state.labelCategories = res.mapping;
+    ev.target.reset();
+    renderSettings();
+  } catch (err) { alert("Erreur : " + err.message); }
+});
+
+$("#lc-autofill").addEventListener("click", async () => {
+  try {
+    const expenses = await api("/expenses"); // historique complet (indépendant du filtre du mois en cours)
+    const stats = {}; // label -> { total, cats: { id: n } }
+    for (const e of expenses) {
+      if (e.category_id === null || e.category_id === undefined) continue;
+      const s = stats[e.label] || (stats[e.label] = { total: 0, cats: {} });
+      s.total += 1;
+      s.cats[e.category_id] = (s.cats[e.category_id] || 0) + 1;
+    }
+    const next = { ...(state.labelCategories || {}) };
+    let added = 0;
+    for (const [label, s] of Object.entries(stats)) {
+      if (next[label] !== undefined) continue; // ne remplace jamais une liaison existante
+      const [catId, n] = Object.entries(s.cats).map(([id, k]) => [parseInt(id, 10), k])
+        .sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+      if (n / s.total < 0.6) continue; // historique ambigu → pas de liaison automatique
+      next[label] = catId;
+      added += 1;
+    }
+    if (!added) { alert("Rien à ajouter : toutes les liaisons possibles existent déjà."); return; }
+    const res = await api("/label-categories", { method: "PUT", body: JSON.stringify({ mapping: next }) });
+    state.labelCategories = res.mapping;
+    renderSettings();
+    alert(`✨ ${added} liaison(s) ajoutée(s) depuis l'historique`);
+  } catch (err) { alert("Erreur : " + err.message); }
+});
+
 /* ---------- Détails : toggle Par année / Par mois + filtre libellés ---------- */
 document.querySelectorAll("#dash-month-toggle button").forEach((b) => {
   b.addEventListener("click", () => {
@@ -1056,7 +1157,8 @@ $("#label-search").addEventListener("input", (e) => {
 
 /* ---------- Combobox libellé : écrire un nouveau libellé OU en choisir un existant ---------- */
 function normLabel(s) {
-  return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/œ/g, "oe").replace(/æ/g, "ae"); // bœuf → boeuf
 }
 
 /* Position [début, fin] de q (déjà normalisé) dans le libellé, ou null. Insensible casse/accents. */
@@ -1099,7 +1201,7 @@ function suggestLabels(query) {
   return hit.map((x) => x.l);
 }
 
-function attachLabelCombo(input, list) {
+function attachLabelCombo(input, list, onChange) {
   let items = [];
   let activeIdx = -1;
 
@@ -1136,6 +1238,7 @@ function attachLabelCombo(input, list) {
     input.value = it.label;
     close();
     input.focus();
+    if (onChange) onChange(it.label);
   }
 
   // mousedown : garde le focus dans l'input pendant le clic sur une suggestion
@@ -1151,7 +1254,7 @@ function attachLabelCombo(input, list) {
 
   input.addEventListener("focus", open);
   input.addEventListener("click", () => { if (!isOpen()) open(); });
-  input.addEventListener("input", open);
+  input.addEventListener("input", () => { open(); if (onChange) onChange(input.value); });
   input.addEventListener("keydown", (ev) => {
     if (ev.key === "ArrowDown") {
       ev.preventDefault();
@@ -1173,8 +1276,19 @@ function attachLabelCombo(input, list) {
   window.addEventListener("blur", close);
 }
 
-attachLabelCombo($("#exp-label"), $("#exp-label-list"));
-attachLabelCombo($("#edit-label"), $("#edit-label-list"));
+/* Catégorie liée à un libellé (Réglages → Libellés → catégories).
+   Appliquée à la saisie/au choix du libellé ; reste modifiable juste après. */
+function applyLabelCategory(label, catSel) {
+  const map = state.labelCategories || {};
+  const key = Object.keys(map).find((k) => normLabel(k) === normLabel(label));
+  if (key === undefined) return;
+  const cat = state.categories.find((c) => c.id === map[key]);
+  if (cat) catSel.value = String(cat.id);
+}
+
+attachLabelCombo($("#exp-label"), $("#exp-label-list"), (v) => applyLabelCategory(v, $("#exp-category")));
+attachLabelCombo($("#edit-label"), $("#edit-label-list"), (v) => applyLabelCategory(v, $("#edit-category")));
+attachLabelCombo($("#lc-label"), $("#lc-label-list"));
 
 /* ---------- Utils ---------- */
 function escapeHtml(s) {

@@ -184,6 +184,9 @@ body.discreet .chart-box canvas { pointer-events: none; }
 .pop-list input[type="checkbox"] { width: 15px; height: 15px; }
 .filter-popover > label { margin-bottom: 8px; }
 
+/* Liste longue scrollable (Réglages → libellés → catégories) */
+.list-scroll { max-height: 320px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+
 /* Combobox libellé : écrire un nouveau libellé ou en choisir un existant */
 .combo { position: relative; display: block; }
 .combo > input { width: 100%; }
