@@ -32,8 +32,8 @@ of expenses) is hosted for review:
 - **SQLite** — zero external dependencies
 - **Demo dataset** — `SEED_DEMO=1` inserts the fictional household on first boot (empty database only)
 - **Backup** — full JSON export / restore from the Settings page (all-or-nothing import; the desktop build saves through a native dialog), plus a CSV export of the expense list
-- **Windows desktop build** — standalone package (`Sumptus-Windows.zip`, attached to each release):
-  no Python, no Docker, data next to the executable
+- **Desktop builds (Windows / macOS)** — standalone packages (`Sumptus-Windows.zip`, `Sumptus-macOS.zip`, attached to each release):
+  no Python, no Docker, data next to the app
 
 ## Stack
 
@@ -67,12 +67,20 @@ echo "DOMAIN=your-domain.example.com" >> .env
 docker compose up -d --build
 ```
 
-## Windows desktop
+## Desktop builds (Windows / macOS)
 
-Each release ships `Sumptus-Windows.zip`: unzip anywhere (avoid `Program Files`),
-double-click `Sumptus.exe` — the app opens in its own window. Data lives in the
-`data/` folder next to the executable; backup = copy that folder. The zip includes
-user guides in **French, English, German and Luxembourgish**.
+Each release ships standalone desktop packages:
+
+- `Sumptus-Windows.zip`: unzip anywhere (avoid `Program Files`),
+  double-click `Sumptus.exe` — the app opens in its own window.
+- `Sumptus-macOS.zip`: unzip anywhere, double-click `Sumptus.app`
+  (first launch: right-click → Open, unsigned build).
+
+In both cases data lives in the `data/` folder next to the app (on macOS
+it falls back to `~/Library/Application Support/Sumptus` if that folder is
+read-only, e.g. launched from a mounted image); backup = copy that folder.
+Each zip includes user guides in **French, English, German and
+Luxembourgish**.
 
 ## Configuration
 
@@ -118,7 +126,7 @@ backend/
 │   ├── routes/api.py    # API routes
 │   └── static/          # frontend (single page) + brand assets
 └── tests/               # pytest suite
-desktop/                 # Windows desktop package (PyInstaller)
+desktop/                 # Desktop packages (PyInstaller: Windows + macOS)
 ```
 
 ## License

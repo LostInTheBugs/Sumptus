@@ -1,0 +1,88 @@
+SUMPTUS — DESKTOP-ANWENDUNG (macOS)
+===================================
+
+🌍 Andere Sprachen: Français → LISEZ-MOI.txt · English → README.txt ·
+   Lëtzebuergesch → LIES-MICH.txt
+
+Die Haushaltskasse auf IHREM eigenen Rechner: wer was bezahlt hat, wer wem
+was schuldet und wohin das Geld fliesst. Kein Server, kein Online-Konto,
+keine Verbindung erforderlich: Ihre Daten verlassen den Rechner nicht.
+
+INSTALLATION (2 Minuten, ohne Installateur)
+-------------------------------------------
+1. Entpacken Sie « Sumptus-macOS.zip » wohin Sie möchten (zum Beispiel:
+   Dokumente). Lassen Sie alles zusammen: Ihre Daten liegen neben der
+   Anwendung.
+2. Doppelklick auf « Sumptus.app ».
+
+   Erster Start: macOS zeigt eventuell „macOS kann den Entwickler dieser
+   Anwendung nicht überprüfen" (normal für eine nicht signierte
+   Anwendung). Rechtsklick auf « Sumptus.app » → „Öffnen", dann „Öffnen"
+   bestätigen. Danach genügt ein Doppelklick.
+
+3. Das Sumptus-Fenster öffnet sich mit dem Dashboard.
+
+ERSTE SCHRITTE
+--------------
+Die Anwendung startet leer (keine Demodaten). So geht es los:
+   1. ⚙️ Einstellungen → « Mitglieder »: fügen Sie die Haushaltsmitglieder
+      hinzu (Vornamen);
+   2. « Konten »: fügen Sie Ihre Konten hinzu (gemeinsames Konto, private…);
+   3. « Kategorien »: passen Sie die Liste bei Bedarf an;
+   4. ➕ Hinzufügen: erfassen Sie Ausgaben — wer bezahlt hat und die
+      Aufteilung (gleichmässig oder individuell).
+
+Das 📊 Dashboard zeigt die Bilanz — wer bezahlt hat, wer was schuldet und
+die Ausgleichszahlung. 🔍 Details zeigen, wohin das Geld fliesst (nach
+Kategorie, Monat, Bezeichnung) und der 🙈 Diskret-Modus verbirgt alle
+Beträge.
+
+IHRE DATEN
+----------
+Alles liegt im Ordner « data » neben Sumptus.app:
+   - sumptus.db : die Datenbank (Mitglieder, Ausgaben, Kategorien…).
+
+Sicherung = kopieren Sie diesen Ordner « data » gelegentlich auf einen
+USB-Stick oder eine externe Festplatte. Wiederherstellen = Ordner zurück an
+seinen Platz kopieren.
+Tipp: Wenn Sie Sumptus.app verschieben, nehmen Sie den Ordner « data » mit.
+
+SICHERUNG (in der Anwendung)
+----------------------------
+⚙️ Réglages → « 💾 Sauvegarde » (die Oberfläche ist auf Französisch):
+   - « Exporter la sauvegarde (JSON) » : speichert eine Datei mit ALLEN
+     Ihren Daten — bewahren Sie sie sicher auf;
+   - « Importer une sauvegarde… » : stellt eine exportierte Datei wieder
+     her (Achtung: ersetzt die aktuellen Daten);
+   - « Export CSV des dépenses » : eine Tabelle für Excel oder LibreOffice.
+
+DATENSCHUTZ
+-----------
+Nichts wird ins Internet gesendet. Die Daten verlassen den Rechner nie.
+
+SCHLIESSEN
+----------
+Schliessen Sie das Fenster (roter Knopf). Die Anwendung beendet sich — kein
+Hintergrunddienst bleibt aktiv.
+
+PROBLEMBEHANDLUNG
+-----------------
+- „macOS kann den Entwickler nicht überprüfen": siehe Punkt 2
+  (Rechtsklick → Öffnen). Nur einmalig.
+- Das Fenster öffnet sich nicht: starten Sie die Anwendung erneut; bei
+  anhaltendem Problem enthält die Datei „error.log" neben der Anwendung
+  Details für den Entwickler.
+- Der Ordner « data » erscheint nicht neben der Anwendung (geschützter
+  Ort): Finder → Menü „Gehe zu" → „Gehe zum Ordner…" →
+  ~/Library/Application Support/Sumptus
+- Von vorne beginnen: Anwendung schliessen und den Ordner « data » löschen
+  (⚠️ alles wird gelöscht — vorher ggf. eine Sicherung anlegen).
+- Computerwechsel: kopieren Sie den Ordner « data » neben die neue
+  Anwendung.
+- Aktualisierung: neue Datei herunterladen und « Sumptus.app » ersetzen
+  (Ordner « data » behalten).
+
+⚠️ Experimentelle Anwendung — nur zu Demonstrationszwecken, ohne jegliche
+Gewährleistung.
+
+MIT-Lizenz — Quellcode: github.com/LostInTheBugs/Sumptus

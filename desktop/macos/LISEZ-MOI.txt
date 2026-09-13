@@ -1,0 +1,88 @@
+SUMPTUS — APPLICATION DE BUREAU (macOS)
+=======================================
+
+🌍 Autres langues : English → README.txt · Deutsch → LIESMICH.txt ·
+   Lëtzebuergesch → LIES-MICH.txt
+
+Les comptes du foyer sur VOTRE ordinateur : qui a payé quoi, qui doit quoi
+à qui, et où part l'argent. Aucun serveur, aucun compte en ligne, aucune
+connexion requise : vos données ne quittent pas la machine.
+
+INSTALLATION (2 minutes, sans installateur)
+-------------------------------------------
+1. Décompressez l'archive « Sumptus-macOS.zip » où vous voulez (par
+   exemple : Documents). Gardez l'ensemble tel quel : les données vivront
+   à côté de l'application.
+2. Double-cliquez sur « Sumptus.app ».
+
+   Premier lancement : macOS peut afficher « macOS ne peut pas vérifier
+   le développeur de cette application » (normal pour une application
+   non signée). Faites un clic droit sur « Sumptus.app » → « Ouvrir »,
+   puis confirmez « Ouvrir ». Les fois suivantes, un double-clic suffit.
+
+3. La fenêtre Sumptus s'ouvre sur le tableau de bord.
+
+PREMIERS PAS
+------------
+L'application démarre vide (pas de données de démonstration). Pour la mettre
+en route :
+   1. ⚙️ Réglages → « Membres » : ajoutez les membres du foyer (prénoms) ;
+   2. « Comptes » : ajoutez vos comptes (compte joint, comptes perso…) ;
+   3. « Catégories » : ajustez la liste si besoin ;
+   4. ➕ Ajouter : saisissez les dépenses — qui a payé, et la répartition
+      (égale entre tous, ou personnalisée).
+
+Le 📊 Tableau de bord affiche la balance — qui a payé, qui doit quoi, avec
+le remboursement à faire. Les 🔍 Détails montrent où part l'argent (par
+catégorie, par mois, par libellé) et le bouton 🙈 Mode discret masque les
+montants.
+
+VOS DONNÉES
+-----------
+Tout est dans le dossier « data », à côté de Sumptus.app :
+   - sumptus.db : la base (membres, dépenses, catégories…).
+
+Sauvegarder = copier ce dossier « data » sur une clé USB ou un disque externe
+de temps en temps. Restaurer = remettre le dossier au même endroit.
+Conseil : si vous déplacez Sumptus.app, emportez aussi le dossier « data ».
+
+SAUVEGARDE (dans l'application)
+-------------------------------
+⚙️ Réglages → « 💾 Sauvegarde » :
+   - « ⬇️ Exporter la sauvegarde (JSON) » : enregistre un fichier contenant
+     TOUTES vos données — conservez-le en lieu sûr ;
+   - « 📂 Importer une sauvegarde… » : restaure un fichier exporté
+     (attention : cela remplace toutes les données actuelles) ;
+   - « 📄 Export CSV des dépenses » : un tableau à ouvrir dans Excel ou
+     LibreOffice.
+
+CONFIDENTIALITÉ
+---------------
+Rien n'est envoyé sur Internet. Les données ne quittent jamais l'ordinateur.
+
+POUR FERMER
+-----------
+Fermez la fenêtre (le bouton rouge). Le logiciel s'arrête — aucun service
+ne reste en arrière-plan.
+
+DÉPANNAGE
+---------
+- « macOS ne peut pas vérifier le développeur » : c'est le point 2
+  (clic droit → Ouvrir). Une seule fois.
+- La fenêtre ne s'ouvre pas : relancez l'application ; en cas de problème
+  persistant, le fichier « error.log », à côté de l'application, contient
+  le détail à transmettre au développeur.
+- Le dossier « data » n'apparaît pas à côté de l'application
+  (emplacement protégé) : Finder → menu « Aller » → « Aller au
+  dossier… » → ~/Library/Application Support/Sumptus
+- Repartir de zéro : fermez l'application et supprimez le dossier « data »
+  (⚠️ tout est effacé — faites d'abord une sauvegarde si nécessaire).
+- Changer d'ordinateur : copiez le dossier « data » à côté de la nouvelle
+  application.
+- Mise à jour : téléchargez la nouvelle archive et remplacez
+  « Sumptus.app » (conservez votre dossier « data »).
+
+⚠️ Application expérimentale — fournie à titre de démonstration uniquement,
+sans garantie d'aucune sorte.
+
+Licence MIT — code source : github.com/LostInTheBugs/Sumptus

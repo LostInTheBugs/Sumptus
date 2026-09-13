@@ -1,12 +1,15 @@
 # -*- mode: python ; coding: utf-8 -*-
 # Sumptus Desktop — PyInstaller spec (onedir, no console).
 # Build: pyinstaller --clean --noconfirm desktop/sumptus.spec   (from the repo root)
+# macOS: same command on a Mac → dist/Sumptus.app (BUNDLE; .icns committed —
+#        regenerate with desktop/make_icns.py).
 #
 # onedir and not onefile: onefile self-extracts to %TEMP% and re-launches,
 # which trips Windows Defender heuristics (a sibling project hit a
 # "Behavior:Win32/DefenseEvasion.A!ml" false positive that way).
 
 import os
+import sys
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, '..'))  # repository root, absolute
 BACKEND = os.path.join(ROOT, 'backend')
@@ -88,3 +91,20 @@ coll = COLLECT(
     upx=False,
     name='Sumptus',
 )
+
+# --- macOS: .app bundle (icns icon, version in the Info.plist) -------------
+# Only executed on macOS; on Windows/Linux the spec produces dist/Sumptus/.
+if sys.platform == 'darwin':
+    appl = BUNDLE(
+        coll,
+        name='Sumptus.app',
+        icon='sumptus.icns',
+        bundle_identifier='com.lostinthebugs.sumptus',
+        version=_ver,
+        info_plist={
+            'NSHighResolutionCapable': True,
+            'LSApplicationCategoryType': 'public.app-category.finance',
+            'LSMinimumSystemVersion': '12.0',
+            'NSHumanReadableCopyright': 'MIT License - github.com/LostInTheBugs/Sumptus',
+        },
+    )

@@ -1,9 +1,10 @@
 """Sumptus Desktop — starts the local server, then opens the app window.
 
-Double-click Sumptus.exe: the backend (FastAPI + uvicorn) starts on a free
-local port (127.0.0.1) and the app opens in a native window. All the data
-lives in the "data" folder next to the executable — backup = copy that
-folder, nothing ever leaves the machine.
+Double-click Sumptus.exe (Windows) or Sumptus.app (macOS): the backend
+(FastAPI + uvicorn) starts on a free local port (127.0.0.1) and the app
+opens in a native window. All the data lives in the "data" folder next to
+the application — backup = copy that folder, nothing ever leaves the
+machine.
 
 Environment variables:
   SUMPTUS_NO_WINDOW=1  -> headless mode (no window; tests, CI)
@@ -19,10 +20,40 @@ from pathlib import Path
 
 
 def base_dir() -> Path:
-    """Working directory: next to the executable (bundle) or repo root (dev)."""
+    """Working directory: next to the application (bundle) or repo root (dev).
+
+    macOS: the binary lives in « Sumptus.app/Contents/MacOS/ » — data goes
+    NEXT TO the .app (never inside it), like next to the .exe on Windows.
+    """
     if getattr(sys, "frozen", False):  # PyInstaller executable
-        return Path(sys.executable).resolve().parent
+        exe = Path(sys.executable).resolve()
+        if sys.platform == "darwin":
+            for parent in exe.parents:
+                if parent.suffix == ".app":
+                    return parent.parent
+        return exe.parent
     return Path(__file__).resolve().parent.parent
+
+
+def data_dir(base: Path) -> Path:
+    """The « data » folder: next to the application when writable.
+
+    macOS fallback (read-only location — Gatekeeper translocation, mounted
+    image): ~/Library/Application Support/Sumptus/data.
+    """
+    cand = base / "data"
+    try:
+        cand.mkdir(parents=True, exist_ok=True)
+        probe = cand / ".write-test"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink()
+        return cand
+    except OSError:
+        if sys.platform == "darwin":
+            alt = Path.home() / "Library" / "Application Support" / "Sumptus" / "data"
+            alt.mkdir(parents=True, exist_ok=True)
+            return alt
+        raise
 
 
 def resource_dir() -> Path:
@@ -50,8 +81,30 @@ def wait_server(port: int, tries: int = 200) -> bool:
     return False
 
 
+def log_desktop(base: Path, line: str) -> None:
+    """Small native-window journal (diagnostics): written next to the app."""
+    try:
+        (base / "desktop.log").write_text(line + "\n", encoding="utf-8")
+    except Exception:
+        pass
+
+
 def screen_size() -> tuple:
-    """Screen size (Windows) so the window never opens larger than the screen."""
+    """Screen size (Windows / macOS) so the window never opens larger."""
+    if sys.platform == "darwin":
+        try:  # pywebview API; AppKit fallback; sane-size fallback
+            import webview
+
+            s = webview.screens[0]
+            return int(s.width), int(s.height)
+        except Exception:
+            try:
+                from AppKit import NSScreen
+
+                f = NSScreen.mainScreen().frame()
+                return int(f.size.width), int(f.size.height)
+            except Exception:
+                return 1280, 800
     try:
         import ctypes
 
@@ -90,8 +143,7 @@ class DesktopApi:
 
 def main() -> None:
     base = base_dir()
-    data = base / "data"
-    data.mkdir(exist_ok=True)
+    data = data_dir(base)
 
     # Configuration BEFORE importing the app (db.py / main.py read the env at import).
     os.environ.setdefault("DB_PATH", str(data / "sumptus.db"))
@@ -122,15 +174,16 @@ def main() -> None:
     threading.Thread(target=server.run, daemon=True).start()
     url = f"http://127.0.0.1:{port}/"
     wait_server(port)
+    # Local server URL (diagnostics & CI; removed from the shipped zip)
+    try:
+        (base / "url.txt").write_text(url + "\n", encoding="utf-8")
+    except Exception:
+        pass
 
     if os.environ.get("SUMPTUS_NO_WINDOW") == "1":
         # headless mode (tests/CI): stdout may be absent (windowed binary)
         try:
             print(url, flush=True)
-        except Exception:
-            pass
-        try:
-            (base / "url.txt").write_text(url + "\n", encoding="utf-8")
         except Exception:
             pass
         try:
@@ -141,16 +194,26 @@ def main() -> None:
         return
 
     try:
-        import webview  # native window (WebView2 under Windows)
+        import webview  # native window (WebView2 on Windows, WKWebView on macOS)
 
         sw, sh = screen_size()
         w = min(1320, max(900, sw - 80))
         h = min(880, max(600, sh - 120))
         webview.create_window("Sumptus", url, width=w, height=h, min_size=(760, 540),
                               js_api=DesktopApi())
-        webview.start()  # blocks until the window is closed
+        # The start() callback runs once the window is up: proof of a native
+        # window, recorded in desktop.log (support & CI).
+        webview.start(lambda: log_desktop(base, f"native window open — server {url}"))
+        log_desktop(base, "window closed — application finished")
         return
     except Exception:  # window unavailable -> default browser
+        import traceback
+
+        log_desktop(
+            base,
+            "native window unavailable — opening in the browser\n\n"
+            + traceback.format_exc(),
+        )
         import webbrowser
 
         webbrowser.open(url)
