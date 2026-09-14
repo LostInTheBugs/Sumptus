@@ -7,7 +7,7 @@
 <link rel="icon" href="/static/brand/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" href="/static/brand/favicon.png">
 <link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png">
-<link rel="stylesheet" href="/static/style.css?v=2026.09.013">
+<link rel="stylesheet" href="/static/style.css?v=2026.09.014">
 </head>
 <body>
 <header>
@@ -50,6 +50,20 @@
       </h2>
       <div id="dash-years"></div>
       <div id="dash-month-chart" class="chart-box hidden"><canvas id="chart-dash-monthly"></canvas></div>
+    </div>
+
+    <div class="panel">
+      <h2>🧩 Évolution d'une catégorie
+        <span class="seg" id="catevo-toggle">
+          <button class="active" data-view="months">📊 Par mois</button>
+          <button data-view="years">📅 Par année</button>
+        </span>
+      </h2>
+      <div style="max-width:340px">
+        <label>Catégorie <select id="catevo-cat"></select></label>
+      </div>
+      <p id="catevo-empty" class="muted hidden">Aucune catégorie.</p>
+      <div class="chart-box"><canvas id="chart-catevo"></canvas></div>
     </div>
 
     <div class="panel">
@@ -247,7 +261,7 @@
   </div>
 </div>
 
-<script src="/static/vendor/chart.umd.min.js?v=2026.09.013"></script>
-<script src="/static/app.js?v=2026.09.013"></script>
+<script src="/static/vendor/chart.umd.min.js?v=2026.09.014"></script>
+<script src="/static/app.js?v=2026.09.014"></script>
 </body>
 </html>

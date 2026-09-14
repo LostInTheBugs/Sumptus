@@ -2,6 +2,18 @@
 
 All notable changes to Sumptus are documented in this file.
 
+## [2026.09.014] — 2026-09-14
+
+### Added
+
+- **Details → "Evolution by category" panel**: pick a category and follow its
+  spending trend — month by month (grouped bars, one bar per year) or year by
+  year (one bar per year in the category colour). Tooltips show the amount and
+  the number of expenses for each bar; categories are listed by total spent
+  and the chosen category is kept when the data reloads.
+- `GET /api/stats` now also returns `by_category_month` (per-category,
+  per-month totals and counts) to feed that chart.
+
 ## [2026.09.013] — 2026-09-13
 
 ### Added

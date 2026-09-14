@@ -763,6 +763,13 @@ def stats(month: str | None = None):
             FROM expenses GROUP BY month ORDER BY month
         """).fetchall()
 
+        by_cat_month = c.execute("""
+            SELECT substr(e.date,1,7) AS month, e.category_id AS cid,
+                   SUM(e.amount) AS total, COUNT(*) AS n
+            FROM expenses e WHERE e.category_id IS NOT NULL
+            GROUP BY month, e.category_id ORDER BY month
+        """).fetchall()
+
         detail = None
         if month:
             try:
@@ -788,5 +795,6 @@ def stats(month: str | None = None):
             "totals": {"total": round(totals, 2), "count": count},
             "by_category": [dict(r) for r in by_cat],
             "by_month": [dict(r) for r in by_month],
+            "by_category_month": [dict(r) for r in by_cat_month],
             "detail": detail,
         }

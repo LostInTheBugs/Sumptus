@@ -174,6 +174,27 @@ def test_filter_month(client):
     assert client.get("/api/expenses?month=2026-13").status_code == 422
 
 
+def test_stats_by_category_month(client):
+    """Ventilation catégorie × mois (graphique « évolution d'une catégorie »)."""
+    f = _add_member(client, "Fred")
+    c1 = _add_cat(client, "Courses")
+    c2 = _add_cat(client, "Resto")
+    for day, amount, cat in [("2026-08-05", 50.0, c1), ("2026-08-12", 30.0, c1),
+                             ("2026-07-20", 100.0, c1), ("2026-08-02", 20.0, c2)]:
+        _add_exp(client, day, amount, cat, f)
+
+    st = client.get("/api/stats").json()
+    rows = {(r["cid"], r["month"]): r for r in st["by_category_month"]}
+    assert rows[(c1["id"], "2026-08")]["total"] == 80.0
+    assert rows[(c1["id"], "2026-08")]["n"] == 2
+    assert rows[(c1["id"], "2026-07")]["total"] == 100.0
+    assert rows[(c2["id"], "2026-08")]["total"] == 20.0
+    # la somme par catégorie doit égaler le total de by_category
+    for cat in st["by_category"]:
+        total = sum(r["total"] for r in st["by_category_month"] if r["cid"] == cat["id"])
+        assert abs(total - cat["total"]) < 0.01
+
+
 def test_delete_expense(client):
     f = _add_member(client, "Fred")
     e = client.post("/api/expenses", json={

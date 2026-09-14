@@ -17,6 +17,8 @@ const state = {
   labels: [],
   dashView: "years",
   dashLabelFilter: "",
+  catEvoCat: null,
+  catEvoView: "months",
   sort: { col: "date", dir: "desc" },
   filters: {
     category: { on: false, ids: new Set() },
@@ -35,6 +37,13 @@ const fmtDate = (iso) => {
   const [y, m, d] = iso.split("-");
   return `${d}/${m}/${y}`;
 };
+
+/* Couleurs des séries annuelles + mois abrégés (partagés par les graphiques) */
+const YEAR_PALETTE = ["#4f8ef7", "#35c07a", "#f7b731", "#ef5b6d", "#a55eea", "#fd9644", "#20bf6b", "#45aaf2"];
+const MONTHS_FR = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Aoû", "Sep", "Oct", "Nov", "Déc"];
+
+/* Montant pour les infobulles/axes des graphiques (indépendant du mode discret, les graphiques sont floutés) */
+const fmtChartEUR = (v) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 2 }).format(v || 0);
 
 async function api(path, opts = {}) {
   const res = await fetch("/api" + path, {
@@ -183,6 +192,7 @@ function renderDetails() {
   // Par mois : 2 vues au choix (année par ligne / barres groupées par année)
   renderDashMonths(s);
   renderDashLabels();
+  renderCatEvo();
 }
 
 /* ---------- Détails : Par mois (années / mois) ---------- */
@@ -224,8 +234,7 @@ function renderDashMonths(s) {
 
   // Vue 2 : barres groupées — 12 mois en abscisse, une barre par année
   if (view === "months") {
-    const palette = ["#4f8ef7", "#35c07a", "#f7b731", "#ef5b6d", "#a55eea", "#fd9644", "#20bf6b", "#45aaf2"];
-    const MONTHS_FR = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Aoû", "Sep", "Oct", "Nov", "Déc"];
+    const palette = YEAR_PALETTE;
     const byMonth = {};
     months.forEach((m) => { byMonth[m.month] = m.total; });
     dashMonthlyChart?.destroy();
@@ -280,6 +289,108 @@ function renderDashLabels() {
       <td class="num"><b>${fmtEUR(l.total)}</b></td>
       ${years.map((y) => `<td class="num">${l.years[y] ? fmtEUR(l.years[y]) : '<span class="muted">—</span>'}</td>`).join("")}
     </tr>`).join("")}</tbody></table></div>`;
+}
+
+/* ---------- Détails : évolution d'une catégorie (choix de la catégorie, mois ou années) ---------- */
+let catEvoChart = null;
+
+function renderCatEvo() {
+  const s = state.stats || {};
+  const sel = $("#catevo-cat");
+  if (!sel) return;
+  const empty = $("#catevo-empty");
+  const box = $("#chart-catevo").closest(".chart-box");
+
+  // Catégories triées par total dépensé décroissant (celles sans dépense ensuite, par nom)
+  const spent = new Map((s.by_category || []).map((c) => [String(c.id), c.total]));
+  const cats = [...(state.categories || [])].sort((a, b) =>
+    ((spent.get(String(b.id)) ?? -1) - (spent.get(String(a.id)) ?? -1))
+    || String(a.name).localeCompare(String(b.name), "fr"));
+
+  // Reconstruit la liste en conservant la catégorie choisie (sinon la première)
+  const wanted = state.catEvoCat != null ? String(state.catEvoCat) : "";
+  sel.innerHTML = cats.map((c) => `<option value="${c.id}">${c.icon ? c.icon + " " : ""}${escapeHtml(c.name)}</option>`).join("");
+  if (wanted && cats.some((c) => String(c.id) === wanted)) sel.value = wanted;
+  else sel.value = cats.length ? String(cats[0].id) : "";
+  state.catEvoCat = sel.value || null;
+
+  catEvoChart?.destroy();
+  catEvoChart = null;
+
+  // Regroupe les dépenses de la catégorie par année : 12 mois + total et nb annuels
+  const rows = (s.by_category_month || []).filter((r) => String(r.cid) === sel.value);
+  const byYear = {};
+  rows.forEach((r) => {
+    const [y, mo] = String(r.month).split("-");
+    const e = byYear[y] || (byYear[y] = { months: Array(12).fill(0), counts: Array(12).fill(0), total: 0, n: 0 });
+    e.months[Number(mo) - 1] += r.total;
+    e.counts[Number(mo) - 1] += r.n;
+    e.total += r.total;
+    e.n += r.n;
+  });
+  const years = Object.keys(byYear).sort();
+
+  const hasData = years.length > 0;
+  empty.textContent = cats.length ? "Aucune dépense pour cette catégorie." : "Aucune catégorie.";
+  empty.classList.toggle("hidden", hasData);
+  box.classList.toggle("hidden", !hasData);
+  if (!hasData) return;
+
+  const chartTooltip = {
+    backgroundColor: "#1d2a40", titleColor: "#e8eef7", bodyColor: "#e8eef7",
+    borderColor: "#2c3e60", borderWidth: 1,
+  };
+  const scales = {
+    x: { ticks: { color: "#8fa3bf" }, grid: { color: "#1d2a40" } },
+    y: { ticks: { color: "#8fa3bf", callback: (v) => fmtChartEUR(v) }, grid: { color: "#1d2a40" } },
+  };
+
+  if (state.catEvoView === "years") {
+    // Vue années : une barre par année (couleur de la catégorie)
+    const cat = (state.categories || []).find((c) => String(c.id) === sel.value);
+    catEvoChart = new Chart($("#chart-catevo"), {
+      type: "bar",
+      data: {
+        labels: years,
+        datasets: [{
+          label: cat ? cat.name : "Total",
+          data: years.map((y) => byYear[y].total),
+          backgroundColor: cat?.color || "#4f8ef7",
+          borderRadius: 8, maxBarThickness: 90,
+        }],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: { ...chartTooltip, callbacks: {
+            label: (ctx) => ` ${fmtChartEUR(ctx.parsed.y)} · ${byYear[ctx.label].n} dépense(s)` } },
+        },
+        scales,
+      },
+    });
+  } else {
+    // Vue mois : 12 mois en abscisse, une barre par année
+    catEvoChart = new Chart($("#chart-catevo"), {
+      type: "bar",
+      data: {
+        labels: MONTHS_FR,
+        datasets: years.map((y, i) => ({
+          label: y, data: byYear[y].months,
+          backgroundColor: YEAR_PALETTE[i % YEAR_PALETTE.length], borderRadius: 4, maxBarThickness: 34,
+        })),
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          legend: { labels: { color: "#8fa3bf", font: { size: 12 } } },
+          tooltip: { ...chartTooltip, callbacks: {
+            label: (ctx) => ` ${fmtChartEUR(ctx.parsed.y)} · ${byYear[ctx.dataset.label].counts[ctx.dataIndex]} dépense(s)` } },
+        },
+        scales,
+      },
+    });
+  }
 }
 
 /* ---------- Graphiques ---------- */
@@ -348,7 +459,7 @@ async function renderCharts() {
   // 3. Évolution mensuelle (une ligne par année)
   const yearsList = [...new Set(a.by_month.map((m) => m.month.slice(0, 4)))].sort();
   const months = [...new Set(a.by_month.map((m) => m.month))].sort();
-  const palette = ["#4f8ef7", "#35c07a", "#f7b731", "#ef5b6d", "#a55eea", "#fd9644", "#20bf6b", "#45aaf2"];
+  const palette = YEAR_PALETTE;
   charts.monthly = new Chart($("#chart-monthly"), {
     type: "line",
     data: {
@@ -1232,6 +1343,20 @@ document.querySelectorAll("#dash-month-toggle button").forEach((b) => {
 $("#label-search").addEventListener("input", (e) => {
   state.dashLabelFilter = e.target.value;
   renderDashLabels();
+});
+
+/* Détails : évolution d'une catégorie — choix de la vue (mois/années) et de la catégorie */
+document.querySelectorAll("#catevo-toggle button").forEach((b) => {
+  b.addEventListener("click", () => {
+    state.catEvoView = b.dataset.view;
+    document.querySelectorAll("#catevo-toggle button").forEach((x) =>
+      x.classList.toggle("active", x === b));
+    renderCatEvo();
+  });
+});
+$("#catevo-cat").addEventListener("change", (e) => {
+  state.catEvoCat = e.target.value || null;
+  renderCatEvo();
 });
 
 /* ---------- Combobox libellé : écrire un nouveau libellé OU en choisir un existant ---------- */

@@ -5,7 +5,7 @@ VSVersionInfo(
     StringFileInfo([StringTable('040904B0', [
       StringStruct('CompanyName', 'LostInTheBugs'),
       StringStruct('FileDescription', 'Sumptus - household expense tracking'),
-      StringStruct('FileVersion', '2026.09.013'),
+      StringStruct('FileVersion', '2026.09.014'),
       StringStruct('InternalName', 'Sumptus'),
       StringStruct('LegalCopyright', 'MIT License - github.com/LostInTheBugs/Sumptus'),
       StringStruct('OriginalFilename', 'Sumptus.exe'),
