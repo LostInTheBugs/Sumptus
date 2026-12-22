@@ -7,7 +7,7 @@
 <link rel="icon" href="/static/brand/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" href="/static/brand/favicon.png">
 <link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png">
-<link rel="stylesheet" href="/static/style.css?v=2026.12.001">
+<link rel="stylesheet" href="/static/style.css?v=2026.12.002">
 </head>
 <body>
 <header>
@@ -21,6 +21,7 @@
     <button class="tab" data-tab="settings">⚙️ Réglages</button>
     <button id="update-badge" class="update-btn hidden">⬆️ Mise à jour disponible</button>
     <button id="discreet-toggle" class="discreet-btn" title="Mode discret : masque tous les montants">🙈 Mode discret</button>
+    <button id="logout-btn" class="discreet-btn hidden">🔒 Se déconnecter</button>
   </nav>
 </header>
 
@@ -218,6 +219,21 @@
       </div>
       <p id="backup-status" class="muted" style="margin-top:10px"></p>
     </div>
+    <div class="panel hidden" id="password-panel">
+      <h2>🔒 Mot de passe</h2>
+      <p id="password-state" style="margin-bottom:12px"></p>
+      <form id="password-form">
+        <div class="form-grid">
+          <label id="password-current-row">Mot de passe actuel <input type="password" id="password-current" autocomplete="current-password" maxlength="200"></label>
+          <label>Nouveau mot de passe <input type="password" id="password-new" autocomplete="new-password" minlength="8" maxlength="200" required></label>
+          <label>Répéter le nouveau mot de passe <input type="password" id="password-repeat" autocomplete="new-password" maxlength="200" required></label>
+        </div>
+        <p class="muted" style="margin-bottom:12px">Un seul mot de passe pour tout le foyer, 8 caractères au minimum.</p>
+        <button type="submit" id="password-save" class="primary"></button>
+        <button type="button" id="password-remove" class="hidden">Retirer le mot de passe</button>
+      </form>
+      <p id="password-status" class="muted" role="status" style="margin-top:10px"></p>
+    </div>
     <div class="panel hidden" id="update-panel">
       <h2>🔄 Mises à jour <span class="period" id="update-installed"></span></h2>
       <p id="update-state" style="margin-bottom:12px"></p>
@@ -283,6 +299,16 @@
   </div>
 </div>
 
+<!-- ===== Connexion (mot de passe facultatif) ===== -->
+<div id="login-screen" class="login-screen hidden">
+  <form id="login-form" class="modal login-box">
+    <h2><img class="brand-icon" src="/static/brand/sumptus-icon.png" alt=""> Sumptus</h2>
+    <label>Mot de passe du foyer <input type="password" id="login-password" autocomplete="current-password" maxlength="200" required></label>
+    <p id="login-error" class="login-error" role="alert"></p>
+    <button type="submit" class="primary">Se connecter</button>
+  </form>
+</div>
+
 <!-- ===== Nouveautés de la dernière version ===== -->
 <div id="update-modal" class="modal-overlay hidden">
   <div class="modal update-modal" role="dialog" aria-modal="true" aria-labelledby="update-title">
@@ -298,8 +324,9 @@
   </div>
 </div>
 
-<script src="/static/vendor/chart.umd.min.js?v=2026.12.001"></script>
-<script src="/static/app.js?v=2026.12.001"></script>
-<script src="/static/updates.js?v=2026.12.001"></script>
+<script src="/static/vendor/chart.umd.min.js?v=2026.12.002"></script>
+<script src="/static/app.js?v=2026.12.002"></script>
+<script src="/static/auth.js?v=2026.12.002"></script>
+<script src="/static/updates.js?v=2026.12.002"></script>
 </body>
 </html>

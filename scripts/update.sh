@@ -31,7 +31,7 @@ main() {
   status running ""
   rm -f "$DIR/request"
 
-  # The request comes from an app without login: trust nothing but its format,
+  # The request comes from an app that may have no password: trust nothing but its format,
   # and only move forward to a tag published in the official repository.
   [[ "$TAG" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{3}(-c[0-9]+)?$ ]] || { TAG="?"; fail "Numéro de version invalide"; }
   CURRENT="$(tr -d '[:space:]' < VERSION)"

@@ -12,6 +12,8 @@ services:
       - SEED_DEMO=${SEED_DEMO:-1}
       # public instance: visitors must not manage updates
       - UPDATE_CHECK=${UPDATE_CHECK:-0}
+      # nor lock everyone else out with a password
+      - PASSWORD_PROTECTION=${PASSWORD_PROTECTION:-0}
     volumes:
       - ./data:/data
     networks:
