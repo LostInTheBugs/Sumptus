@@ -156,6 +156,7 @@ def main() -> None:
     os.environ.setdefault("STATIC_DIR", str(static))
     # the desktop package always starts with an empty, private database
     os.environ.setdefault("SEED_DEMO", "0")
+    os.environ.setdefault("SUMPTUS_DEPLOY", "desktop")
 
     # Windowed binary (console=False): stdout/stderr are None under Windows,
     # which crashes uvicorn's logging setup (isatty on None).

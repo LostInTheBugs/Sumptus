@@ -7,7 +7,7 @@
 <link rel="icon" href="/static/brand/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" href="/static/brand/favicon.png">
 <link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png">
-<link rel="stylesheet" href="/static/style.css?v=2026.09.014">
+<link rel="stylesheet" href="/static/style.css?v=2026.12.001">
 </head>
 <body>
 <header>
@@ -19,6 +19,7 @@
     <button class="tab" data-tab="details">🔍 Détails</button>
     <button class="tab" data-tab="charts">📈 Graphiques</button>
     <button class="tab" data-tab="settings">⚙️ Réglages</button>
+    <button id="update-badge" class="update-btn hidden">⬆️ Mise à jour disponible</button>
     <button id="discreet-toggle" class="discreet-btn" title="Mode discret : masque tous les montants">🙈 Mode discret</button>
   </nav>
 </header>
@@ -217,6 +218,27 @@
       </div>
       <p id="backup-status" class="muted" style="margin-top:10px"></p>
     </div>
+    <div class="panel hidden" id="update-panel">
+      <h2>🔄 Mises à jour <span class="period" id="update-installed"></span></h2>
+      <p id="update-state" style="margin-bottom:12px"></p>
+      <div class="update-options">
+        <label><input type="checkbox" id="update-check-enabled"> Vérifier automatiquement</label>
+        <label>Fréquence
+          <select id="update-interval">
+            <option value="3600">Toutes les heures</option>
+            <option value="21600">Toutes les 6 heures</option>
+            <option value="86400">Tous les jours</option>
+            <option value="604800">Toutes les semaines</option>
+          </select>
+        </label>
+        <label id="update-auto-row"><input type="checkbox" id="update-auto"> Installer automatiquement</label>
+      </div>
+      <p id="update-hint" class="muted" style="margin-top:10px"></p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+        <button id="update-check-now">Vérifier maintenant</button>
+        <button id="update-show" class="primary hidden">Voir les nouveautés</button>
+      </div>
+    </div>
   </section>
 </main>
 
@@ -261,7 +283,23 @@
   </div>
 </div>
 
-<script src="/static/vendor/chart.umd.min.js?v=2026.09.014"></script>
-<script src="/static/app.js?v=2026.09.014"></script>
+<!-- ===== Nouveautés de la dernière version ===== -->
+<div id="update-modal" class="modal-overlay hidden">
+  <div class="modal update-modal" role="dialog" aria-modal="true" aria-labelledby="update-title">
+    <h2 id="update-title"></h2>
+    <p class="muted" id="update-versions"></p>
+    <div id="update-changelog" class="changelog" lang="en"></div>
+    <p id="update-job" class="muted"></p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+      <button id="update-install" class="primary hidden">Installer maintenant</button>
+      <a id="update-link" class="btn-link" target="_blank" rel="noopener"></a>
+      <button id="update-close">Plus tard</button>
+    </div>
+  </div>
+</div>
+
+<script src="/static/vendor/chart.umd.min.js?v=2026.12.001"></script>
+<script src="/static/app.js?v=2026.12.001"></script>
+<script src="/static/updates.js?v=2026.12.001"></script>
 </body>
 </html>

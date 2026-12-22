@@ -58,7 +58,9 @@ SICHERUNG (in der Anwendung)
 
 DATENSCHUTZ
 -----------
-Nichts wird ins Internet gesendet. Die Daten verlassen den Rechner nie.
+Ihre Daten verlassen den Rechner nie. Einzige Internetverbindung: Die
+Anwendung fragt GitHub stündlich, ob es eine neue Version gibt. Zum
+Abschalten: ⚙️ Réglages → « 🔄 Mises à jour ».
 
 SCHLIESSEN
 ----------

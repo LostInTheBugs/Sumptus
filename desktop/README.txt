@@ -58,7 +58,9 @@ BACKUP (inside the application)
 
 PRIVACY
 -------
-Nothing is sent to the Internet. Data never leaves your computer.
+Your data never leaves your computer. The only Internet connection: every
+hour, the application asks GitHub whether a new version exists. To turn it
+off: ⚙️ Réglages → « 🔄 Mises à jour ».
 
 CLOSING
 -------

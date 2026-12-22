@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .db import get_conn, init_db
 from .routes.api import router as api_router
+from .updates import Updater, build_router
 
 STATIC_DIR = Path(os.environ.get("STATIC_DIR") or (Path(__file__).resolve().parent / "static"))
 
@@ -37,6 +38,9 @@ APP_VERSION = _read_version()
 app = FastAPI(title="Sumptus", version=APP_VERSION)
 app.include_router(api_router)
 
+updater = Updater(APP_VERSION)
+app.include_router(build_router(updater))
+
 
 @app.on_event("startup")
 def _startup():
@@ -53,6 +57,12 @@ def _startup():
                 print(f"SEED_DEMO: skipped ({result.get('reason')})")
         finally:
             conn.close()
+    updater.start()
+
+
+@app.on_event("shutdown")
+def _shutdown():
+    updater.stop()
 
 
 @app.get("/api/health")

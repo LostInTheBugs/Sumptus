@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 # DB de test isolée AVANT import de l'app
 _tmp = tempfile.mkdtemp()
 os.environ["DB_PATH"] = os.path.join(_tmp, "test.db")
+os.environ["UPDATE_CHECK"] = "0"  # pas d'accès réseau pendant les tests
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 

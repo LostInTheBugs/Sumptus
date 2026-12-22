@@ -11,6 +11,8 @@ services:
       - PORT=${PORT:-8020}
       - DB_PATH=/data/sumptus.db
       - SEED_DEMO=${SEED_DEMO:-0}
+      - UPDATE_CHECK=${UPDATE_CHECK:-1}
+      - UPDATE_INTERVAL=${UPDATE_INTERVAL:-3600}
     volumes:
       - ./data:/data
     ports:

@@ -32,6 +32,8 @@ of expenses) is hosted for review:
 - **SQLite** — zero external dependencies
 - **Demo dataset** — `SEED_DEMO=1` inserts the fictional household on first boot (empty database only)
 - **Backup** — full JSON export / restore from the Settings page (all-or-nothing import; the desktop build saves through a native dialog), plus a CSV export of the expense list
+- **Updates** — hourly check of the GitHub releases (configurable, can be turned off), window listing
+  everything that changed since your version, one-click or automatic install on Docker
 - **Desktop builds (Windows / macOS)** — standalone packages (`Sumptus-Windows.zip`, `Sumptus-macOS.zip`, attached to each release):
   no Python, no Docker, data next to the app
 
@@ -67,6 +69,37 @@ echo "DOMAIN=your-domain.example.com" >> .env
 docker compose up -d --build
 ```
 
+## Updates
+
+Sumptus asks GitHub every hour whether a new release exists and shows a badge
+when there is one. Nothing about your household is sent. The schedule, and the
+check itself, can be changed in **Réglages → Mises à jour**.
+
+On Docker, installing from the page needs a small script on the host, because
+the container has no access to Docker. Add it once to **root's** crontab:
+
+```bash
+sudo crontab -e
+# add this line, with the path of your clone:
+* * * * * /path/to/Sumptus/scripts/update.sh >> /var/log/sumptus-update.log 2>&1
+```
+
+It needs a git clone without local changes. For each update it saves the
+database in `data/update/` (last 3 kept), moves the clone to the release tag,
+rebuilds the container, and goes back to the previous version if the new one
+does not start. It uses `docker-compose.lan.yml`; set `COMPOSE_FILE` in the
+crontab line to use another file.
+
+Without the script, update by hand:
+`git pull && docker compose -f docker-compose.lan.yml up -d --build`.
+
+Sumptus has no login: anyone who can open the page can start an update to the
+latest official release. Set `UPDATE_CHECK=0` to disable the feature (the
+public demo compose does).
+
+On desktop, the window gives the download link of the new version: close
+Sumptus, unzip it, and move your `data` folder next to the new application.
+
 ## Desktop builds (Windows / macOS)
 
 Each release ships standalone desktop packages:
@@ -89,6 +122,8 @@ Luxembourgish**.
 | `PORT` | `8020` | HTTP port |
 | `DB_PATH` | `/data/sumptus.db` | SQLite database file (container: `/data`) |
 | `SEED_DEMO` | `0` | `1` = insert the fictional demo dataset on first boot (empty database only) |
+| `UPDATE_CHECK` | `1` | `0` = never contact GitHub, feature hidden (demo compose: `0`) |
+| `UPDATE_INTERVAL` | `3600` | Seconds between two checks (900 to 604800), until changed in the Settings page |
 
 ## API endpoints
 
@@ -111,6 +146,10 @@ Luxembourgish**.
 | GET | `/api/stats/labels` | Per-label totals and per-year breakdown |
 | GET/PUT | `/api/settings` | Default split + dashboard panels |
 | GET/PUT | `/api/label-categories` | Label → category links |
+| GET | `/api/update` | Installed / latest version, changelog between the two, settings |
+| POST | `/api/update/check` | Check GitHub now |
+| PUT | `/api/update/settings` | Check on/off, interval, automatic install |
+| POST | `/api/update/install` | Ask the host script to install the latest release (Docker) |
 | GET | `/api/export` | Full JSON backup (members, accounts, categories, expenses + shares, settings) |
 | POST | `/api/import` | Restore a JSON backup (replaces all data, all-or-nothing) |
 | GET | `/api/export/csv` | Expense list as CSV (Excel-friendly) |
@@ -124,8 +163,10 @@ backend/
 │   ├── db.py            # SQLite schema + connection
 │   ├── seed.py          # fictional demo household (SEED_DEMO=1)
 │   ├── routes/api.py    # API routes
+│   ├── updates.py       # update client (GitHub releases)
 │   └── static/          # frontend (single page) + brand assets
 └── tests/               # pytest suite
+scripts/update.sh        # host side of the update button (Docker)
 desktop/                 # Desktop packages (PyInstaller: Windows + macOS)
 ```
 
