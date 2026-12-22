@@ -205,3 +205,26 @@ body.discreet .chart-box canvas { pointer-events: none; }
 .combo-item .combo-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .combo-item b { color: var(--accent); }
 .combo-item .combo-meta { color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Mises à jour */
+.update-btn { background: rgba(53,192,122,.14); border-color: var(--green); color: var(--green); }
+.update-options { display: flex; gap: 12px 24px; flex-wrap: wrap; align-items: center; }
+.update-options label { flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
+.update-options input[type="checkbox"] { width: 16px; height: 16px; }
+.update-modal { max-width: 680px; }
+.changelog {
+  margin: 12px 0; padding: 4px 16px 12px; max-height: 50vh; overflow-y: auto; font-size: 14px; line-height: 1.5;
+  background: var(--panel2); border: 1px solid var(--border); border-radius: 8px;
+}
+.changelog h3 { font-size: 15px; margin-top: 14px; }
+.changelog h4 { font-size: 12px; margin-top: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+.changelog ul { padding-left: 18px; }
+.changelog li { margin-top: 5px; }
+.changelog p { margin-top: 8px; }
+.changelog code { background: var(--bg); padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+.btn-link {
+  background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+  padding: 8px 14px; border-radius: 8px; font-size: 14px; text-decoration: none;
+}
+.btn-link:hover { border-color: var(--accent); }
+.update-modal button:disabled, #update-panel button:disabled { opacity: .5; cursor: default; }

@@ -60,7 +60,9 @@ SAUVEGARDE (dans l'application)
 
 CONFIDENTIALITÉ
 ---------------
-Rien n'est envoyé sur Internet. Les données ne quittent jamais l'ordinateur.
+Vos données ne quittent jamais l'ordinateur. Seule connexion à Internet :
+l'application demande à GitHub, toutes les heures, s'il existe une nouvelle
+version. Pour l'arrêter : ⚙️ Réglages → « 🔄 Mises à jour ».
 
 POUR FERMER
 -----------

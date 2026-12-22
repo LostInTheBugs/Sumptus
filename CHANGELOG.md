@@ -2,6 +2,25 @@
 
 All notable changes to Sumptus are documented in this file.
 
+## [2026.12.001] — 2026-12-22
+
+### Added
+
+- **Update check**: Sumptus looks for a new release on GitHub every hour. The
+  frequency can be changed and the check turned off in Settings → "Mises à
+  jour", or for the whole server with `UPDATE_CHECK=0`.
+- **What's new window**: lists every change between the installed version and
+  the latest one.
+- **One-click and automatic install on Docker** through `scripts/update.sh`, a
+  script run by the host: database backup first, return to the previous
+  version if the new one does not start.
+- Desktop: direct download link to the new version.
+
+### Changed
+
+- Desktop user guides mention this check, the application's only connection to
+  the Internet.
+
 ## [2026.09.014] — 2026-09-14
 
 ### Added

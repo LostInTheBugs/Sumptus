@@ -10,6 +10,8 @@ services:
       - PORT=8020
       - DB_PATH=/data/sumptus.db
       - SEED_DEMO=${SEED_DEMO:-1}
+      # public instance: visitors must not manage updates
+      - UPDATE_CHECK=${UPDATE_CHECK:-0}
     volumes:
       - ./data:/data
     networks:
