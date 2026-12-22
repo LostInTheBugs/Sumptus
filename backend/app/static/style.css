@@ -228,3 +228,15 @@ body.discreet .chart-box canvas { pointer-events: none; }
 }
 .btn-link:hover { border-color: var(--accent); }
 .update-modal button:disabled, #update-panel button:disabled { opacity: .5; cursor: default; }
+
+/* Mot de passe */
+.login-screen {
+  position: fixed; inset: 0; z-index: 200; background: var(--bg); padding: 20px;
+  display: flex; align-items: center; justify-content: center;
+}
+.login-box { max-width: 360px; display: flex; flex-direction: column; gap: 12px; }
+.login-box h2 { display: flex; align-items: center; gap: 10px; font-size: 20px; margin: 0; }
+.login-box .primary { align-self: stretch; }
+.login-error { color: var(--red); font-size: 13px; min-height: 18px; }
+body.locked { overflow: hidden; }
+body.locked > header, body.locked > main, body.locked > footer { visibility: hidden; }

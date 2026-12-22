@@ -2,6 +2,20 @@
 
 All notable changes to Sumptus are documented in this file.
 
+## [2026.12.002] — 2026-12-22
+
+### Added
+
+- **Optional household password** (Settings → "Mot de passe"): once set, every
+  device has to sign in, and stays signed in for 30 days. Changing the
+  password signs the other devices out. Off by default.
+- Forgotten password: `python -m app.auth reset` on the server.
+- `PASSWORD_PROTECTION=0` turns the feature off (used by the public demo).
+
+### Changed
+
+- The Windows and macOS packages are attached to each release automatically.
+
 ## [2026.12.001] — 2026-12-22
 
 ### Added

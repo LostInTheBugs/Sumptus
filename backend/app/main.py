@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from . import auth
 from .db import get_conn, init_db
 from .routes.api import router as api_router
 from .updates import Updater, build_router
@@ -36,6 +37,7 @@ def _read_version() -> str:
 APP_VERSION = _read_version()
 
 app = FastAPI(title="Sumptus", version=APP_VERSION)
+auth.install(app)
 app.include_router(api_router)
 
 updater = Updater(APP_VERSION)

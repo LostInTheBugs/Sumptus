@@ -32,6 +32,7 @@ of expenses) is hosted for review:
 - **SQLite** — zero external dependencies
 - **Demo dataset** — `SEED_DEMO=1` inserts the fictional household on first boot (empty database only)
 - **Backup** — full JSON export / restore from the Settings page (all-or-nothing import; the desktop build saves through a native dialog), plus a CSV export of the expense list
+- **Household password** — optional, one for the whole household (Settings page)
 - **Updates** — hourly check of the GitHub releases (configurable, can be turned off), window listing
   everything that changed since your version, one-click or automatic install on Docker
 - **Desktop builds (Windows / macOS)** — standalone packages (`Sumptus-Windows.zip`, `Sumptus-macOS.zip`, attached to each release):
@@ -69,6 +70,26 @@ echo "DOMAIN=your-domain.example.com" >> .env
 docker compose up -d --build
 ```
 
+## Household password
+
+Off by default. Set one in **Réglages → Mot de passe**, and Sumptus asks for it
+on every device, then remembers the device for 30 days. Changing it signs the
+other devices out.
+
+Forgotten password: remove it from the server, your data is not affected.
+
+```bash
+docker compose -f docker-compose.lan.yml exec sumptus python -m app.auth reset
+```
+
+The password protects the page, not the files: whoever can read `data/` or a
+backup can read the expenses. Without HTTPS it also travels in clear on your
+network, so put a reverse proxy with HTTPS in front before exposing Sumptus to
+the Internet.
+
+The desktop application does not offer it (it only listens to its own
+computer), nor does the public demo (`PASSWORD_PROTECTION=0`).
+
 ## Updates
 
 Sumptus asks GitHub every hour whether a new release exists and shows a badge
@@ -93,8 +114,8 @@ crontab line to use another file.
 Without the script, update by hand:
 `git pull && docker compose -f docker-compose.lan.yml up -d --build`.
 
-Sumptus has no login: anyone who can open the page can start an update to the
-latest official release. Set `UPDATE_CHECK=0` to disable the feature (the
+Without a household password, anyone who can open the page can start an update
+to the latest official release. Set `UPDATE_CHECK=0` to disable the feature (the
 public demo compose does).
 
 On desktop, the window gives the download link of the new version: close
@@ -122,6 +143,7 @@ Luxembourgish**.
 | `PORT` | `8020` | HTTP port |
 | `DB_PATH` | `/data/sumptus.db` | SQLite database file (container: `/data`) |
 | `SEED_DEMO` | `0` | `1` = insert the fictional demo dataset on first boot (empty database only) |
+| `PASSWORD_PROTECTION` | `1` | `0` = ignore the household password and hide its setting (demo compose: `0`) |
 | `UPDATE_CHECK` | `1` | `0` = never contact GitHub, feature hidden (demo compose: `0`) |
 | `UPDATE_INTERVAL` | `3600` | Seconds between two checks (900 to 604800), until changed in the Settings page |
 
@@ -146,6 +168,9 @@ Luxembourgish**.
 | GET | `/api/stats/labels` | Per-label totals and per-year breakdown |
 | GET/PUT | `/api/settings` | Default split + dashboard panels |
 | GET/PUT | `/api/label-categories` | Label → category links |
+| GET | `/api/auth` | Is a password set, is this device signed in |
+| POST | `/api/auth/login`, `/api/auth/logout` | Open / close a session (cookie) |
+| PUT | `/api/auth/password` | Set, change or remove the password |
 | GET | `/api/update` | Installed / latest version, changelog between the two, settings |
 | POST | `/api/update/check` | Check GitHub now |
 | PUT | `/api/update/settings` | Check on/off, interval, automatic install |
@@ -163,6 +188,7 @@ backend/
 │   ├── db.py            # SQLite schema + connection
 │   ├── seed.py          # fictional demo household (SEED_DEMO=1)
 │   ├── routes/api.py    # API routes
+│   ├── auth.py          # optional household password
 │   ├── updates.py       # update client (GitHub releases)
 │   └── static/          # frontend (single page) + brand assets
 └── tests/               # pytest suite

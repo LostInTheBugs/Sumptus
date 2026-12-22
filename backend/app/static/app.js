@@ -51,6 +51,7 @@ async function api(path, opts = {}) {
     ...opts,
   });
   if (!res.ok) {
+    if (res.status === 401 && typeof showLogin === "function") showLogin(); // auth.js
     let msg = res.statusText;
     try {
       const data = await res.json();

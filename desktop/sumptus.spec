@@ -56,7 +56,7 @@ a = Analysis(
         'webview.platforms.winforms', 'webview.platforms.edgechromium',
         'webview.platforms.gtk', 'webview.platforms.cocoa',
         # application package (seed is imported dynamically)
-        'app', 'app.routes', 'app.routes.api', 'app.db', 'app.seed', 'app.updates',
+        'app', 'app.routes', 'app.routes.api', 'app.db', 'app.seed', 'app.updates', 'app.auth',
     ],
     hookspath=[],
     hooksconfig={},
