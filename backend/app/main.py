@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import auth
+from . import auth, recurring
 from .db import get_conn, init_db
 from .routes.api import router as api_router
 from .updates import Updater, build_router
@@ -39,8 +39,10 @@ APP_VERSION = _read_version()
 app = FastAPI(title="Sumptus", version=APP_VERSION)
 auth.install(app)
 app.include_router(api_router)
+app.include_router(recurring.router)
 
 updater = Updater(APP_VERSION)
+recurring_scheduler = recurring.Scheduler()
 app.include_router(build_router(updater))
 
 
@@ -59,12 +61,14 @@ def _startup():
                 print(f"SEED_DEMO: skipped ({result.get('reason')})")
         finally:
             conn.close()
+    recurring_scheduler.start()
     updater.start()
 
 
 @app.on_event("shutdown")
 def _shutdown():
     updater.stop()
+    recurring_scheduler.stop()
 
 
 @app.get("/api/health")

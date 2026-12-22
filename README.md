@@ -20,6 +20,7 @@ of expenses) is hosted for review:
 ## Features
 
 - **Expenses** — date, label, description, amount, category, paid by, paid-from account
+- **Recurring expenses** — weekly, monthly, quarterly or yearly; created on their due date, can be paused
 - **Label combobox** — browse or type-to-filter your own label history (accent-insensitive),
   and label → category links that preselect the category as you type
 - **Splitting** — equal split, custom percentage default, or a custom amount per member (validated)
@@ -162,6 +163,9 @@ Luxembourgish**.
 | GET | `/api/expenses?month=YYYY-MM&category_id=N` | List expenses (filtered) |
 | POST | `/api/expenses` | Create expense (equal or custom split) |
 | PUT/DELETE | `/api/expenses/{id}` | Edit / delete expense |
+| GET/POST | `/api/recurring` | List / create recurring expenses |
+| PUT/DELETE | `/api/recurring/{id}` | Edit (future expenses only) / stop |
+| PUT | `/api/recurring/{id}/active` | Pause or resume |
 | GET | `/api/balance` | Balances + net debts |
 | GET | `/api/stats?month=YYYY-MM` | Totals, per category, per month |
 | GET | `/api/stats/analytics` | Chart datasets (year / category / month) |
@@ -175,7 +179,7 @@ Luxembourgish**.
 | POST | `/api/update/check` | Check GitHub now |
 | PUT | `/api/update/settings` | Check on/off, interval, automatic install |
 | POST | `/api/update/install` | Ask the host script to install the latest release (Docker) |
-| GET | `/api/export` | Full JSON backup (members, accounts, categories, expenses + shares, settings) |
+| GET | `/api/export` | Full JSON backup (members, accounts, categories, recurring rules, expenses + shares, settings) |
 | POST | `/api/import` | Restore a JSON backup (replaces all data, all-or-nothing) |
 | GET | `/api/export/csv` | Expense list as CSV (Excel-friendly) |
 
@@ -189,6 +193,7 @@ backend/
 │   ├── seed.py          # fictional demo household (SEED_DEMO=1)
 │   ├── routes/api.py    # API routes
 │   ├── auth.py          # optional household password
+│   ├── recurring.py     # recurring expenses
 │   ├── updates.py       # update client (GitHub releases)
 │   └── static/          # frontend (single page) + brand assets
 └── tests/               # pytest suite

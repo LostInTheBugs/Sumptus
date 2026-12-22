@@ -63,6 +63,29 @@ CREATE TABLE IF NOT EXISTS settings (
     value TEXT NOT NULL
 );
 
+-- Dépenses récurrentes : modèle recopié dans expenses à chaque échéance
+CREATE TABLE IF NOT EXISTS recurring (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    label TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    amount REAL NOT NULL,
+    category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+    paid_by INTEGER NOT NULL REFERENCES members(id) ON DELETE RESTRICT,
+    account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+    split_mode TEXT NOT NULL DEFAULT 'equal',
+    frequency TEXT NOT NULL,             -- weekly | monthly | quarterly | yearly
+    anchor_day INTEGER NOT NULL,         -- jour du mois voulu (31 = dernier jour)
+    next_date TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS recurring_shares (
+    recurring_id INTEGER NOT NULL REFERENCES recurring(id) ON DELETE CASCADE,
+    member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE RESTRICT,
+    amount REAL NOT NULL,
+    PRIMARY KEY (recurring_id, member_id)
+);
+
 -- Connexions ouvertes (mot de passe facultatif) : hash du cookie seulement
 CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
@@ -79,6 +102,9 @@ def init_db() -> None:
         cols = [r["name"] for r in conn.execute("PRAGMA table_info(expenses)").fetchall()]
         if "description" not in cols:
             conn.execute("ALTER TABLE expenses ADD COLUMN description TEXT NOT NULL DEFAULT ''")
+        if "recurring_id" not in cols:
+            conn.execute("ALTER TABLE expenses ADD COLUMN recurring_id INTEGER "
+                         "REFERENCES recurring(id) ON DELETE SET NULL")
         conn.commit()
     finally:
         conn.close()

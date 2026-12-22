@@ -8,6 +8,7 @@ const state = {
   accounts: [],
   categories: [],
   expenses: [],
+  recurring: [],
   balance: null,
   stats: null,
   settings: { default_split_mode: "equal", default_shares: [] },
@@ -103,9 +104,10 @@ $("#discreet-toggle").addEventListener("click", () => setDiscreet(!isDiscreet())
 
 /* ---------- Chargement global ---------- */
 async function loadAll() {
-  const [members, accounts, categories, expenses, balance, stats, settings, labels, labelCats] = await Promise.all([
+  const [members, accounts, categories, expenses, balance, stats, settings, labels, labelCats, recurring] = await Promise.all([
     api("/members"), api("/accounts"), api("/categories"), api("/expenses"),
     api("/balance"), api("/stats"), api("/settings"), api("/stats/labels"), api("/label-categories"),
+    api("/recurring"),
   ]);
   state.members = members;
   state.accounts = accounts;
@@ -114,6 +116,7 @@ async function loadAll() {
   state.balance = balance;
   state.stats = stats;
   state.settings = settings;
+  state.recurring = recurring;
   state.labels = labels;
   state.labelCategories = labelCats.mapping || {};
   renderAll();
@@ -123,6 +126,7 @@ function renderAll() {
   renderDashboard();
   renderDetails();
   renderExpenses();
+  renderRecurring();
   renderSettings();
   $("#footer-status").textContent = `${state.expenses.length} dépenses · ${state.members.length} membre(s)`;
 }
@@ -601,7 +605,7 @@ function renderExpenseTable() {
     <tbody>${list.length ? list.map((e) => `
       <tr>
         <td>${fmtDate(e.date)}</td>
-        <td>${escapeHtml(e.label)}${e.account_name ? `<br><span class="muted" style="font-size:11px">${escapeHtml(e.account_name)}</span>` : ""}</td>
+        <td>${escapeHtml(e.label)}${e.recurring_id ? ' <span title="Dépense récurrente">🔁</span>' : ""}${e.account_name ? `<br><span class="muted" style="font-size:11px">${escapeHtml(e.account_name)}</span>` : ""}</td>
         <td>${e.category_name ? `${e.category_icon} ${escapeHtml(e.category_name)}` : '<span class="muted">—</span>'}</td>
         <td>${escapeHtml(e.paid_by_name)}</td>
         <td class="num"><b>${fmtEUR(e.amount)}</b></td>
@@ -752,8 +756,13 @@ document.addEventListener("click", (ev) => {
 document.addEventListener("scroll", closeFilterPopover, true);
 
 /* ---------- Édition d'une dépense (modal) ---------- */
-function startEditExpense(e) {
+function startEditExpense(e) { // e.frequency présent = modèle récurrent (recurring.js)
   state.editingExpense = e;
+  $("#edit-title").textContent = e.frequency ? "🔁 Modifier la dépense récurrente" : "✏️ Modifier la dépense";
+  $("#edit-date-name").textContent = e.frequency ? "Prochaine échéance" : "Date";
+  $("#edit-frequency-row").classList.toggle("hidden", !e.frequency);
+  $("#edit-recurring-hint").classList.toggle("hidden", !e.frequency);
+  if (e.frequency) $("#edit-frequency").value = e.frequency;
   const catSel = $("#edit-category");
   catSel.innerHTML = '<option value="">— aucune —</option>' +
     state.categories.map((c) => `<option value="${c.id}">${c.icon} ${escapeHtml(c.name)}</option>`).join("");
@@ -821,7 +830,7 @@ $("#edit-expense-form").addEventListener("submit", async (ev) => {
     amount: parseFloat($("#edit-amount").value),
     category_id: $("#edit-category").value ? parseInt($("#edit-category").value) : null,
     paid_by: parseInt($("#edit-paidby").value),
-    account_id: null,
+    account_id: e.account_id ?? null,
     split_mode: $("#edit-split").value,
   };
   if (body.split_mode === "custom") {
@@ -832,7 +841,8 @@ $("#edit-expense-form").addEventListener("submit", async (ev) => {
     body.shares = shares;
   }
   try {
-    await api("/expenses/" + e.id, { method: "PUT", body: JSON.stringify(body) });
+    if (e.frequency) body.frequency = $("#edit-frequency").value;
+    await api((e.frequency ? "/recurring/" : "/expenses/") + e.id, { method: "PUT", body: JSON.stringify(body) });
     closeEditModal();
     await loadAll();
   } catch (err) { alert("Erreur : " + err.message); }
@@ -911,7 +921,14 @@ $("#expense-form").addEventListener("submit", async (ev) => {
     body.shares = shares;
   }
   try {
-    await api("/expenses", { method: "POST", body: JSON.stringify(body) });
+    const repeat = $("#exp-repeat").value;
+    let saved = "";
+    if (repeat) {
+      saved = recurringSaved(await api("/recurring", { method: "POST", body: JSON.stringify({ ...body, frequency: repeat }) }));
+    } else {
+      await api("/expenses", { method: "POST", body: JSON.stringify(body) });
+    }
+    $("#exp-status").textContent = saved;
     ev.target.reset();
     $("#exp-date").value = new Date().toISOString().slice(0, 10);
     // Réapplique la répartition par défaut après reset

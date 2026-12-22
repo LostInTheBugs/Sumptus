@@ -240,3 +240,14 @@ body.discreet .chart-box canvas { pointer-events: none; }
 .login-error { color: var(--red); font-size: 13px; min-height: 18px; }
 body.locked { overflow: hidden; }
 body.locked > header, body.locked > main, body.locked > footer { visibility: hidden; }
+
+/* Dépenses récurrentes */
+#recurring-panel summary { cursor: pointer; font-size: 15px; font-weight: 700; }
+#recurring-list { margin-top: 10px; }
+.recurring-main { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.recurring-amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
+#recurring-list li.paused .recurring-main, #recurring-list li.paused .recurring-amount { opacity: .55; }
+@media (max-width: 600px) {
+  #recurring-list li { flex-wrap: wrap; }
+  .recurring-main { flex-basis: 100%; }
+}
