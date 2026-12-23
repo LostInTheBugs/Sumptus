@@ -264,35 +264,41 @@ def list_expenses(month: str | None = None, category_id: int | None = None):
         return [_expense_full(c, i) for i in ids]
 
 
+def insert_expense(c, body: ExpenseIn, recurring_id: int | None = None) -> int:
+    """Insère la dépense et ses parts, sans commit. Renvoie son id."""
+    cur = c.execute("""
+        INSERT INTO expenses (date, label, description, amount, category_id, paid_by, account_id, split_mode, recurring_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (body.date, body.label.strip(), body.description.strip(), body.amount, body.category_id,
+          body.paid_by, body.account_id, body.split_mode, recurring_id))
+    eid = cur.lastrowid
+    if body.split_mode == "custom":
+        if not body.shares:
+            raise HTTPException(422, "split_mode=custom nécessite la liste shares")
+        total = 0.0
+        for s in body.shares:
+            c.execute("INSERT INTO expense_shares (expense_id, member_id, amount) VALUES (?, ?, ?)",
+                      (eid, s.member_id, s.amount))
+            total += s.amount
+        if abs(total - body.amount) > 0.01:
+            raise HTTPException(422, "La somme des parts ne correspond pas au montant")
+    else:
+        # split égal entre tous les membres
+        members = c.execute("SELECT id FROM members ORDER BY id").fetchall()
+        if not members:
+            raise HTTPException(422, "Créez d'abord au moins un membre")
+        part = round(body.amount / len(members), 2)
+        for m in members:
+            c.execute("INSERT INTO expense_shares (expense_id, member_id, amount) VALUES (?, ?, ?)",
+                      (eid, m["id"], part))
+    return eid
+
+
 @router.post("/expenses")
 def create_expense(body: ExpenseIn):
     _validate_date(body.date)
     with get_conn() as c:
-        cur = c.execute("""
-            INSERT INTO expenses (date, label, description, amount, category_id, paid_by, account_id, split_mode)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        """, (body.date, body.label.strip(), body.description.strip(), body.amount, body.category_id,
-              body.paid_by, body.account_id, body.split_mode))
-        eid = cur.lastrowid
-        if body.split_mode == "custom":
-            if not body.shares:
-                raise HTTPException(422, "split_mode=custom nécessite la liste shares")
-            total = 0.0
-            for s in body.shares:
-                c.execute("INSERT INTO expense_shares (expense_id, member_id, amount) VALUES (?, ?, ?)",
-                          (eid, s.member_id, s.amount))
-                total += s.amount
-            if abs(total - body.amount) > 0.01:
-                raise HTTPException(422, "La somme des parts ne correspond pas au montant")
-        else:
-            # split égal entre tous les membres
-            members = c.execute("SELECT id FROM members ORDER BY id").fetchall()
-            if not members:
-                raise HTTPException(422, "Créez d'abord au moins un membre")
-            part = round(body.amount / len(members), 2)
-            for m in members:
-                c.execute("INSERT INTO expense_shares (expense_id, member_id, amount) VALUES (?, ?, ?)",
-                          (eid, m["id"], part))
+        eid = insert_expense(c, body)
         c.commit()
         return _expense_full(c, eid)
 
@@ -499,7 +505,7 @@ def _backup_filename(prefix: str, ext: str) -> str:
 
 @router.get("/export")
 def export_data():
-    """Complete backup (JSON): members, accounts, categories, expenses with
+    """Complete backup (JSON): members, accounts, categories, recurring rules, expenses with
     their shares, and the managed settings. Re-importable via POST /import."""
     with get_conn() as c:
         data = {
@@ -509,9 +515,14 @@ def export_data():
             "members": [dict(r) for r in c.execute("SELECT * FROM members ORDER BY id")],
             "accounts": [dict(r) for r in c.execute("SELECT * FROM accounts ORDER BY id")],
             "categories": [dict(r) for r in c.execute("SELECT * FROM categories ORDER BY id")],
+            "recurring": [],
             "expenses": [],
             "settings": {},
         }
+        for r in c.execute("SELECT * FROM recurring ORDER BY id"):
+            shares = c.execute("SELECT member_id, amount FROM recurring_shares WHERE recurring_id = ? "
+                               "ORDER BY member_id", (r["id"],))
+            data["recurring"].append({**dict(r), "shares": [dict(s) for s in shares]})
         for r in c.execute("SELECT * FROM expenses ORDER BY id"):
             e = dict(r)
             e["shares"] = [
@@ -571,6 +582,7 @@ class ImportIn(BaseModel):
     members: list[dict] = []
     accounts: list[dict] = []
     categories: list[dict] = []
+    recurring: list[dict] = []
     expenses: list[dict] = []
     settings: dict = {}
 
@@ -590,6 +602,7 @@ def import_data(body: ImportIn):
         conn.execute("BEGIN IMMEDIATE")
         conn.execute("DELETE FROM expense_shares")
         conn.execute("DELETE FROM expenses")
+        conn.execute("DELETE FROM recurring")
         conn.execute("DELETE FROM accounts")
         conn.execute("DELETE FROM members")
         conn.execute("DELETE FROM categories")
@@ -617,6 +630,27 @@ def import_data(body: ImportIn):
                          (cid, str(cat["name"]).strip(), str(cat.get("icon") or "🧾"),
                           str(cat.get("color") or "#4f8ef7")))
 
+        recurring_ids: set[int] = set()
+        for r in body.recurring:
+            rid = int(r["id"])
+            recurring_ids.add(rid)
+            if r["frequency"] not in ("weekly", "monthly", "quarterly", "yearly"):
+                raise ValueError(f"récurrence {rid} : fréquence inconnue")
+            anchor = int(r["anchor_day"])
+            if not 1 <= anchor <= 31 or float(r["amount"]) <= 0:
+                raise ValueError(f"récurrence {rid} : jour ou montant invalide")
+            split = "custom" if r.get("split_mode") == "custom" else "equal"
+            conn.execute(
+                """INSERT INTO recurring (id, label, description, amount, category_id, paid_by, account_id,
+                                          split_mode, frequency, anchor_day, next_date, active)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (rid, str(r["label"]).strip(), str(r.get("description") or ""), float(r["amount"]),
+                 r.get("category_id"), int(r["paid_by"]), r.get("account_id"), split, r["frequency"],
+                 anchor, date.fromisoformat(str(r["next_date"])).isoformat(), int(bool(r.get("active", 1)))))
+            for s in r.get("shares") or []:
+                conn.execute("INSERT INTO recurring_shares (recurring_id, member_id, amount) VALUES (?, ?, ?)",
+                             (rid, int(s["member_id"]), float(s["amount"])))
+
         n_exp = 0
         for e in body.expenses:
             paid_by = int(e["paid_by"])
@@ -633,12 +667,13 @@ def import_data(body: ImportIn):
                 split = "equal"
             conn.execute(
                 """INSERT INTO expenses (id, date, label, description, amount, category_id,
-                                         paid_by, account_id, split_mode, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))""",
+                                         paid_by, account_id, split_mode, recurring_id, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))""",
                 (int(e["id"]), str(e["date"]), str(e.get("label") or "").strip(),
                  str(e.get("description") or ""), float(e["amount"]),
                  int(cat_id) if cat_id is not None else None, paid_by,
-                 int(acc_id) if acc_id is not None else None, split, e.get("created_at")))
+                 int(acc_id) if acc_id is not None else None, split,
+                 e["recurring_id"] if e.get("recurring_id") in recurring_ids else None, e.get("created_at")))
             for s in e.get("shares") or []:
                 smid = int(s["member_id"])
                 if smid not in member_ids:

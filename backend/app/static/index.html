@@ -7,7 +7,7 @@
 <link rel="icon" href="/static/brand/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" href="/static/brand/favicon.png">
 <link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png">
-<link rel="stylesheet" href="/static/style.css?v=2026.12.002">
+<link rel="stylesheet" href="/static/style.css?v=2026.12.003">
 </head>
 <body>
 <header>
@@ -98,6 +98,15 @@
               <option value="custom">Personnalisée…</option>
             </select>
           </label>
+          <label>Répétition
+            <select id="exp-repeat">
+              <option value="">Jamais</option>
+              <option value="weekly">Chaque semaine</option>
+              <option value="monthly">Chaque mois</option>
+              <option value="quarterly">Tous les 3 mois</option>
+              <option value="yearly">Chaque année</option>
+            </select>
+          </label>
         </div>
         <div id="split-editor" class="hidden">
           <h3>Parts par membre (total = montant)</h3>
@@ -105,12 +114,17 @@
           <p id="split-total" class="muted"></p>
         </div>
         <button type="submit" class="primary">Enregistrer</button>
+        <p id="exp-status" class="muted" role="status" style="margin-top:10px"></p>
       </form>
     </div>
   </section>
 
   <!-- ===== Dépenses ===== -->
   <section id="tab-expenses" class="tabpage">
+    <details class="panel hidden" id="recurring-panel">
+      <summary>🔁 Dépenses récurrentes <span class="period" id="recurring-count"></span></summary>
+      <ul id="recurring-list" class="chip-list"></ul>
+    </details>
     <div class="panel">
       <h2>📋 Liste <span class="period">
         <input type="month" id="exp-filter-month">
@@ -265,10 +279,19 @@
 <!-- ===== Modal d'édition d'une dépense ===== -->
 <div id="edit-modal" class="modal-overlay hidden">
   <div class="modal">
-    <h2>✏️ Modifier la dépense</h2>
+    <h2 id="edit-title">✏️ Modifier la dépense</h2>
+    <p id="edit-recurring-hint" class="muted hidden" style="margin-bottom:12px">S'applique aux prochaines échéances. Les dépenses déjà enregistrées ne changent pas.</p>
     <form id="edit-expense-form">
       <div class="form-grid">
-        <label>Date <input type="date" id="edit-date" required></label>
+        <label><span id="edit-date-name">Date</span> <input type="date" id="edit-date" required></label>
+        <label id="edit-frequency-row" class="hidden">Répétition
+          <select id="edit-frequency">
+              <option value="weekly">Chaque semaine</option>
+              <option value="monthly">Chaque mois</option>
+              <option value="quarterly">Tous les 3 mois</option>
+              <option value="yearly">Chaque année</option>
+          </select>
+        </label>
         <label>Libellé
           <span class="combo">
             <input type="text" id="edit-label" required autocomplete="off">
@@ -324,9 +347,10 @@
   </div>
 </div>
 
-<script src="/static/vendor/chart.umd.min.js?v=2026.12.002"></script>
-<script src="/static/app.js?v=2026.12.002"></script>
-<script src="/static/auth.js?v=2026.12.002"></script>
-<script src="/static/updates.js?v=2026.12.002"></script>
+<script src="/static/vendor/chart.umd.min.js?v=2026.12.003"></script>
+<script src="/static/recurring.js?v=2026.12.003"></script>
+<script src="/static/app.js?v=2026.12.003"></script>
+<script src="/static/auth.js?v=2026.12.003"></script>
+<script src="/static/updates.js?v=2026.12.003"></script>
 </body>
 </html>

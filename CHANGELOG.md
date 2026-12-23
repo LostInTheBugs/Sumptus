@@ -2,6 +2,21 @@
 
 All notable changes to Sumptus are documented in this file.
 
+## [2026.12.003] — 2026-12-22
+
+### Added
+
+- **Recurring expenses**: choose a repetition (week, month, 3 months, year)
+  when adding an expense, and Sumptus creates the next ones on their due date.
+  If it was stopped, it catches up when it starts again.
+- The Expenses page lists them, with buttons to pause, edit or stop each one.
+  Expenses created this way carry a 🔁.
+- JSON backups include the recurring expenses.
+
+### Fixed
+
+- Editing an expense no longer clears the account it was paid from.
+
 ## [2026.12.002] — 2026-12-22
 
 ### Added
