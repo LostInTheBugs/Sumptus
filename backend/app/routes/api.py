@@ -31,6 +31,7 @@ class CategoryIn(BaseModel):
     name: str = Field(min_length=1, max_length=60)
     icon: str = "🛒"
     color: str = "#4f8ef7"
+    budget: float | None = Field(default=None, gt=0, le=10_000_000)  # par mois, None = aucun
 
 
 class ShareIn(BaseModel):
@@ -70,7 +71,8 @@ def _account_row(r):
 
 
 def _category_row(r):
-    return {"id": r["id"], "name": r["name"], "icon": r["icon"], "color": r["color"]}
+    return {"id": r["id"], "name": r["name"], "icon": r["icon"], "color": r["color"],
+            "budget": r["budget"]}
 
 
 def _validate_date(d: str) -> str:
@@ -184,8 +186,8 @@ def list_categories():
 def create_category(body: CategoryIn):
     with get_conn() as c:
         try:
-            cur = c.execute("INSERT INTO categories (name, icon, color) VALUES (?, ?, ?)",
-                            (body.name.strip(), body.icon, body.color))
+            cur = c.execute("INSERT INTO categories (name, icon, color, budget) VALUES (?, ?, ?, ?)",
+                            (body.name.strip(), body.icon, body.color, body.budget))
             c.commit()
             row = c.execute("SELECT * FROM categories WHERE id = ?", (cur.lastrowid,)).fetchone()
         except sqlite3.IntegrityError:
@@ -198,6 +200,8 @@ def update_category(cid: int, body: CategoryIn):
     with get_conn() as c:
         cur = c.execute("UPDATE categories SET name = ?, icon = ?, color = ? WHERE id = ?",
                         (body.name.strip(), body.icon, body.color, cid))
+        if "budget" in body.model_fields_set:  # absent = inchangé
+            c.execute("UPDATE categories SET budget = ? WHERE id = ?", (body.budget, cid))
         c.commit()
         if cur.rowcount == 0:
             raise HTTPException(404, "Catégorie introuvable")
@@ -626,9 +630,12 @@ def import_data(body: ImportIn):
         for cat in body.categories:
             cid = int(cat["id"])
             category_ids.add(cid)
-            conn.execute("INSERT INTO categories (id, name, icon, color) VALUES (?, ?, ?, ?)",
+            budget = float(cat["budget"]) if cat.get("budget") is not None else None
+            if budget is not None and not 0 < budget <= 10_000_000:
+                raise ValueError(f"catégorie {cid} : budget invalide")
+            conn.execute("INSERT INTO categories (id, name, icon, color, budget) VALUES (?, ?, ?, ?, ?)",
                          (cid, str(cat["name"]).strip(), str(cat.get("icon") or "🧾"),
-                          str(cat.get("color") or "#4f8ef7")))
+                          str(cat.get("color") or "#4f8ef7"), budget))
 
         recurring_ids: set[int] = set()
         for r in body.recurring:

@@ -21,6 +21,7 @@ of expenses) is hosted for review:
 
 - **Expenses** — date, label, description, amount, category, paid by, paid-from account
 - **Recurring expenses** — weekly, monthly, quarterly or yearly; created on their due date, can be paused
+- **Monthly budgets** — optional, per category, followed on the dashboard month by month
 - **Label combobox** — browse or type-to-filter your own label history (accent-insensitive),
   and label → category links that preselect the category as you type
 - **Splitting** — equal split, custom percentage default, or a custom amount per member (validated)

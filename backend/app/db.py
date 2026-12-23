@@ -32,7 +32,8 @@ CREATE TABLE IF NOT EXISTS categories (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL UNIQUE,
     icon TEXT DEFAULT '🛒',
-    color TEXT DEFAULT '#4f8ef7'
+    color TEXT DEFAULT '#4f8ef7',
+    budget REAL                          -- budget mensuel, NULL = aucun
 );
 
 CREATE TABLE IF NOT EXISTS expenses (
@@ -102,6 +103,9 @@ def init_db() -> None:
         cols = [r["name"] for r in conn.execute("PRAGMA table_info(expenses)").fetchall()]
         if "description" not in cols:
             conn.execute("ALTER TABLE expenses ADD COLUMN description TEXT NOT NULL DEFAULT ''")
+        cat_cols = [r["name"] for r in conn.execute("PRAGMA table_info(categories)").fetchall()]
+        if "budget" not in cat_cols:
+            conn.execute("ALTER TABLE categories ADD COLUMN budget REAL")
         if "recurring_id" not in cols:
             conn.execute("ALTER TABLE expenses ADD COLUMN recurring_id INTEGER "
                          "REFERENCES recurring(id) ON DELETE SET NULL")
