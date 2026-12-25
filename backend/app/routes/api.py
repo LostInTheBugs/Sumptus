@@ -553,6 +553,10 @@ CSV_TEXTS = {
            "part égale", "personnalisée"),
     "en": (["Date", "Label", "Description", "Amount (€)", "Category", "Paid by", "Account", "Split"],
            "equal", "custom"),
+    "de": (["Datum", "Bezeichnung", "Beschreibung", "Betrag (€)", "Kategorie", "Bezahlt von", "Konto", "Aufteilung"],
+           "gleichmäßig", "individuell"),
+    "lb": (["Datum", "Bezeechnung", "Beschreiwung", "Betrag (€)", "Kategorie", "Bezuelt vun", "Kont", "Opdeelung"],
+           "gläichméisseg", "individuell"),
 }
 
 

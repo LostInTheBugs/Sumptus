@@ -39,7 +39,7 @@ const fmtEUR = (v) => {
 
 const fmtDate = (iso) => {
   const [y, m, d] = iso.split("-");
-  return `${d}/${m}/${y}`;
+  return new Date(y, m - 1, d).toLocaleDateString(locale, { day: "2-digit", month: "2-digit", year: "numeric" });
 };
 
 /* Couleurs des séries annuelles + mois abrégés (partagés par les graphiques) */
@@ -238,7 +238,7 @@ function renderDashMonths(s) {
           <td class="num">${fmtEUR(d.total)}</td>
           <td class="num">${d.n}</td>
           <td class="num">${evol === null ? '<span class="muted">—</span>'
-            : `<span class="${evol >= 0 ? "debt-bad" : "debt-ok"}">${t("{n} %", { n: (evol >= 0 ? "+" : "") + evol.toFixed(1) })}</span>`}</td>
+            : `<span class="${evol >= 0 ? "debt-bad" : "debt-ok"}">${t("{n} %", { n: (evol >= 0 ? "+" : "") + evol.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}</span>`}</td>
         </tr>`;
       }).join("")}</tbody></table>`;
   }

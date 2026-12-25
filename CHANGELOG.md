@@ -2,6 +2,22 @@
 
 All notable changes to Sumptus are documented in this file.
 
+## [2026.12.006] — 2026-12-25
+
+### Added
+
+- **German and Luxembourgish interface**, next to French and English. The
+  language still follows the browser and can be changed in the settings.
+
+### Changed
+
+- Percentages in Details use the decimal separator of the language.
+
+### Fixed
+
+- On a phone, the expense list scrolls inside its own frame: the whole page no
+  longer moves sideways.
+
 ## [2026.12.005] — 2026-12-25
 
 ### Added

@@ -111,5 +111,8 @@ def test_csv_export_language(tmp_path, monkeypatch):
     monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "csv.db"))
     db.init_db()
     client = TestClient(app)
-    assert "Date;Label;Description;Amount (€)" in client.get("/api/export/csv?lang=en").text
+    for code in LANGUAGES:
+        header = client.get(f"/api/export/csv?lang={code}").text.lstrip("\ufeff").splitlines()[0]
+        texts = translations(code)
+        assert header.startswith(";".join(texts[k] for k in ("Date", "Libellé", "Description", "Montant (€)", "Catégorie")))
     assert "Date;Libellé" in client.get("/api/export/csv?lang=xx").text
