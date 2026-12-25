@@ -50,18 +50,18 @@ eng extern Plack. Restauratioun = den Dossier zréck op seng Plaz kopéieren.
 
 SÉCHERUNG (an der Applikatioun)
 -------------------------------
-⚙️ Réglages → « 💾 Sauvegarde » (d'Interface ass op Franséisch):
-   - « Exporter la sauvegarde (JSON) » : späichert eng Datei mat ALLEN Ären
+⚙️ Astellungen → « 💾 Sécherung »:
+   - « Sécherung exportéieren (JSON) »: späichert eng Datei mat ALLEN Ären
      Daten — bewaart se sécher;
-   - « Importer une sauvegarde… » : stellt eng exportéiert Datei erëm hier
+   - « Sécherung importéieren… »: stellt eng exportéiert Datei erëm hier
      (Opgepasst: ersetzt déi aktuell Daten);
-   - « Export CSV des dépenses » : eng Tabell fir Excel oder LibreOffice.
+   - « Ausgaben als CSV exportéieren »: eng Tabell fir Excel oder LibreOffice.
 
 DATENPROTECTIOUN
 ----------------
 Är Daten verloossen den Apparat ni. Eenzeg Internetverbindung: d'Applikatioun
 freet all Stonn bei GitHub no, ob et eng nei Versioun gëtt. Fir dat
-auszeschalten: ⚙️ Réglages → « 🔄 Mises à jour ».
+auszeschalten: ⚙️ Astellungen → « 🔄 Updaten ».
 
 ZOUMAACHEN
 ----------

@@ -51,18 +51,18 @@ seinen Platz kopieren.
 
 SICHERUNG (in der Anwendung)
 ----------------------------
-⚙️ Réglages → « 💾 Sauvegarde » (die Oberfläche ist auf Französisch):
-   - « Exporter la sauvegarde (JSON) » : speichert eine Datei mit ALLEN
+⚙️ Einstellungen → « 💾 Sicherung »:
+   - « Sicherung exportieren (JSON) »: speichert eine Datei mit ALLEN
      Ihren Daten — bewahren Sie sie sicher auf;
-   - « Importer une sauvegarde… » : stellt eine exportierte Datei wieder
+   - « Sicherung importieren… »: stellt eine exportierte Datei wieder
      her (Achtung: ersetzt die aktuellen Daten);
-   - « Export CSV des dépenses » : eine Tabelle für Excel oder LibreOffice.
+   - « Ausgaben als CSV exportieren »: eine Tabelle für Excel oder LibreOffice.
 
 DATENSCHUTZ
 -----------
 Ihre Daten verlassen den Rechner nie. Einzige Internetverbindung: Die
 Anwendung fragt GitHub stündlich, ob es eine neue Version gibt. Zum
-Abschalten: ⚙️ Réglages → « 🔄 Mises à jour ».
+Abschalten: ⚙️ Einstellungen → « 🔄 Updates ».
 
 SCHLIESSEN
 ----------

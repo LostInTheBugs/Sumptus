@@ -43,7 +43,8 @@ function renderRecurring() {
 
 /* Texte affiché après l'ajout d'une dépense répétée */
 function recurringSaved(res) {
-  const values = { frequency: t(FREQUENCIES[res.recurring.frequency]).toLowerCase(), date: fmtDate(res.recurring.next_date) };
+  const frequency = t(FREQUENCIES[res.recurring.frequency]);
+  const values = { frequency: frequency[0].toLowerCase() + frequency.slice(1), date: fmtDate(res.recurring.next_date) };
   return res.expense
     ? t("✅ Dépense enregistrée, puis {frequency}, prochaine échéance le {date}.", values)
     : t("✅ Dépense programmée : {frequency}, prochaine échéance le {date}.", values);

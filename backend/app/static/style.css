@@ -265,3 +265,8 @@ body.locked > header, body.locked > main, body.locked > footer { visibility: hid
 .budget-row.near .budget-left { color: #f7b731; }
 .budget-row.over .budget-left { color: var(--red); font-weight: 600; }
 .budget-row.total { border-top: 1px solid var(--border); padding-top: 12px; }
+
+/* Téléphone : un tableau trop large défile dans son cadre, pas toute la page */
+@media (max-width: 700px) {
+  #expense-list, #dash-balance { overflow-x: auto; }
+}

@@ -35,7 +35,9 @@ function renderBudgets() {
   if (!cats.length) return;
   const month = budgetMonth || currentMonth();
   const [y, m] = month.split("-").map(Number);
-  $("#budget-month").textContent = new Date(y, m - 1, 1).toLocaleDateString(locale, { month: "long", year: "numeric" });
+  $("#budget-month").textContent = LANGUAGES[lang].months
+    ? `${LANGUAGES[lang].months[m - 1]} ${y}`
+    : new Date(y, m - 1, 1).toLocaleDateString(locale, { month: "long", year: "numeric" });
   $("#budget-next").disabled = month >= currentMonth();
 
   const spent = new Map((state.stats.by_category_month || [])
