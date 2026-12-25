@@ -124,6 +124,7 @@ async function loadAll() {
 
 function renderAll() {
   renderDashboard();
+  renderBudgets();
   renderDetails();
   renderExpenses();
   renderRecurring();
@@ -1073,7 +1074,7 @@ function renderSettings() {
   const cList = $("#category-list");
   cList.innerHTML = state.categories.length
     ? state.categories.map((c) => `
-      <li data-cid="${c.id}"><span><span class="icon">${c.icon}</span>${escapeHtml(c.name)}</span>
+      <li data-cid="${c.id}"><span><span class="icon">${c.icon}</span>${escapeHtml(c.name)}${c.budget ? ` <span class="muted">· budget ${fmtEUR(c.budget)} / mois</span>` : ""}</span>
       <span class="row-actions"><button class="small" data-cedit="${c.id}" title="Modifier">✏️</button>
       <button class="danger" data-cdel="${c.id}">✕</button></span></li>`).join("")
     : '<li class="muted">Aucune catégorie.</li>';
@@ -1090,16 +1091,18 @@ function renderSettings() {
         <input type="text" value="${escapeHtml(c.name)}" style="flex:1" required>
         <input type="text" value="${escapeHtml(c.icon)}" maxlength="4" style="width:60px">
         <input type="color" value="${c.color}">
+        <input type="number" value="${c.budget ?? ""}" min="0.01" step="0.01" placeholder="Budget / mois (€)" title="Budget mensuel, vide = aucun" style="width:160px">
         <button type="submit" class="primary">OK</button>
         <button type="button" class="small" data-cancel>Annuler</button>
       </form>`;
     li.querySelector("[data-cancel]").addEventListener("click", renderSettings);
     li.querySelector("form").addEventListener("submit", async (ev) => {
       ev.preventDefault();
-      const [name, icon, color] = ev.target.querySelectorAll("input");
+      const [name, icon, color, budget] = ev.target.querySelectorAll("input");
       try {
         await api(`/categories/${c.id}`, { method: "PUT", body: JSON.stringify({
           name: name.value.trim(), icon: icon.value || "🛒", color: color.value,
+          budget: budget.value ? parseFloat(budget.value) : null,
         })});
         await loadAll();
       } catch (err) { alert("Erreur : " + err.message); }
@@ -1220,6 +1223,7 @@ $("#category-form").addEventListener("submit", async (ev) => {
       name: $("#category-name").value.trim(),
       icon: $("#category-icon").value || "🛒",
       color: $("#category-color").value,
+      budget: $("#category-budget").value ? parseFloat($("#category-budget").value) : null,
     })});
     ev.target.reset();
     await loadAll();
@@ -1532,6 +1536,9 @@ async function seedDefaults() {
     }
   }
 }
+
+$("#budget-prev").addEventListener("click", () => moveBudgetMonth(-1));
+$("#budget-next").addEventListener("click", () => moveBudgetMonth(1));
 
 (async () => {
   applyDiscreetState();

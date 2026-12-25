@@ -7,7 +7,7 @@
 <link rel="icon" href="/static/brand/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" href="/static/brand/favicon.png">
 <link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png">
-<link rel="stylesheet" href="/static/style.css?v=2026.12.003">
+<link rel="stylesheet" href="/static/style.css?v=2026.12.004">
 </head>
 <body>
 <header>
@@ -29,6 +29,15 @@
   <!-- ===== Dashboard (page par défaut) ===== -->
   <section id="tab-dashboard" class="tabpage active">
     <div class="cards" id="dash-cards"></div>
+
+    <div class="panel hidden" id="budget-panel">
+      <h2>🎯 Budgets du mois <span class="budget-nav">
+        <button id="budget-prev" class="small" title="Mois précédent" aria-label="Mois précédent">◀</button>
+        <span id="budget-month" class="period"></span>
+        <button id="budget-next" class="small" title="Mois suivant" aria-label="Mois suivant">▶</button>
+      </span></h2>
+      <div id="budget-list"></div>
+    </div>
 
     <div class="panel">
       <h2>⚖️ Balance — qui doit quoi</h2>
@@ -200,10 +209,12 @@
     </div>
     <div class="panel">
       <h2>🗂️ Catégories</h2>
+      <p class="muted" style="margin-bottom:10px">Avec un budget mensuel, une catégorie est suivie sur le tableau de bord.</p>
       <form id="category-form" class="inline-form">
         <input type="text" id="category-name" placeholder="Nom (courses, énergie…)" required>
         <input type="text" id="category-icon" placeholder="🛒" maxlength="4" style="width:60px">
         <input type="color" id="category-color" value="#4f8ef7">
+        <input type="number" id="category-budget" min="0.01" step="0.01" placeholder="Budget / mois (€)" title="Budget mensuel (facultatif)" style="width:160px">
         <button type="submit" class="primary">Ajouter</button>
       </form>
       <ul id="category-list" class="chip-list"></ul>
@@ -347,10 +358,11 @@
   </div>
 </div>
 
-<script src="/static/vendor/chart.umd.min.js?v=2026.12.003"></script>
-<script src="/static/recurring.js?v=2026.12.003"></script>
-<script src="/static/app.js?v=2026.12.003"></script>
-<script src="/static/auth.js?v=2026.12.003"></script>
-<script src="/static/updates.js?v=2026.12.003"></script>
+<script src="/static/vendor/chart.umd.min.js?v=2026.12.004"></script>
+<script src="/static/recurring.js?v=2026.12.004"></script>
+<script src="/static/budgets.js?v=2026.12.004"></script>
+<script src="/static/app.js?v=2026.12.004"></script>
+<script src="/static/auth.js?v=2026.12.004"></script>
+<script src="/static/updates.js?v=2026.12.004"></script>
 </body>
 </html>

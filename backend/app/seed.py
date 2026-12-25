@@ -35,6 +35,9 @@ CATEGORIES = [
     ("Divers", "🧾", "#95a5a6"),
 ]
 
+# monthly budgets (dashboard panel)
+BUDGETS = {"Courses": 450.0, "Transport": 180.0, "Resto & sorties": 120.0, "Loisirs": 80.0}
+
 # label -> parts (fraction of the amount owed by each member)
 CUSTOM_SPLITS = {
     "Essence (voiture de Camille)": {"Camille": 0.70, "Alex": 0.30},
@@ -123,6 +126,8 @@ def seed_demo(conn) -> dict:
             "INSERT INTO categories (name, icon, color) VALUES (?, ?, ?)", (name, icon, color)
         )
         category_ids[name] = cur.lastrowid
+    for name, budget in BUDGETS.items():
+        conn.execute("UPDATE categories SET budget = ? WHERE id = ?", (budget, category_ids[name]))
 
     balance = {name: 0.0 for name, _ in MEMBERS}
 

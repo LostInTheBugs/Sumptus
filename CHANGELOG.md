@@ -2,6 +2,15 @@
 
 All notable changes to Sumptus are documented in this file.
 
+## [2026.12.004] — 2026-12-23
+
+### Added
+
+- **Monthly budgets per category**: set one in Settings → "Catégories", and the
+  dashboard shows what was spent, what is left and what went over, month by
+  month. Categories without a budget are not listed.
+- JSON backups include the budgets, and the demo data comes with a few.
+
 ## [2026.12.003] — 2026-12-22
 
 ### Added
