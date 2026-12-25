@@ -19,11 +19,11 @@ function budgetRow(name, color, spent, budget, total = false) {
   const ratio = spent / budget;
   const left = Math.round((budget - spent) * 100) / 100;
   const level = left < 0 ? "over" : ratio >= 0.8 ? "near" : "ok";
-  const text = left < 0 ? `⚠️ dépassé de ${fmtEUR(-left)}` : `reste ${fmtEUR(left)}`;
+  const text = left < 0 ? t("⚠️ dépassé de {amount}", { amount: fmtEUR(-left) }) : t("reste {amount}", { amount: fmtEUR(left) });
   return `
     <div class="budget-row ${level}${total ? " total" : ""}">
       <div class="budget-head"><span>${name}</span>
-        <span><b>${fmtEUR(spent)}</b> <span class="muted">sur ${fmtEUR(budget)}</span></span></div>
+        <span><b>${fmtEUR(spent)}</b> <span class="muted">${t("sur {amount}", { amount: fmtEUR(budget) })}</span></span></div>
       <div class="bar-track"><div class="bar-fill" style="width:${Math.min(ratio, 1) * 100}%;background:${color}"></div></div>
       <div class="budget-left">${text}</div>
     </div>`;
@@ -35,7 +35,7 @@ function renderBudgets() {
   if (!cats.length) return;
   const month = budgetMonth || currentMonth();
   const [y, m] = month.split("-").map(Number);
-  $("#budget-month").textContent = new Date(y, m - 1, 1).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+  $("#budget-month").textContent = new Date(y, m - 1, 1).toLocaleDateString(locale, { month: "long", year: "numeric" });
   $("#budget-next").disabled = month >= currentMonth();
 
   const spent = new Map((state.stats.by_category_month || [])
@@ -45,7 +45,7 @@ function renderBudgets() {
   const sum = (key) => rows.reduce((s, r) => s + r[key], 0);
   $("#budget-list").innerHTML =
     rows.map((c) => budgetRow(`${escapeHtml(c.icon)} ${escapeHtml(c.name)}`, escapeHtml(c.color), c.spent, c.budget)).join("") +
-    (rows.length > 1 ? budgetRow("Ensemble des budgets", "var(--accent)", sum("spent"), sum("budget"), true) : "");
+    (rows.length > 1 ? budgetRow(t("Ensemble des budgets"), "var(--accent)", sum("spent"), sum("budget"), true) : "");
 }
 
 function moveBudgetMonth(n) {

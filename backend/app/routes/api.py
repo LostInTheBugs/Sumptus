@@ -547,8 +547,17 @@ def export_data():
     )
 
 
+# header row, then the two split modes
+CSV_TEXTS = {
+    "fr": (["Date", "Libellé", "Description", "Montant (€)", "Catégorie", "Payé par", "Compte", "Répartition"],
+           "part égale", "personnalisée"),
+    "en": (["Date", "Label", "Description", "Amount (€)", "Category", "Paid by", "Account", "Split"],
+           "equal", "custom"),
+}
+
+
 @router.get("/export/csv")
-def export_csv():
+def export_csv(lang: str = "fr"):
     """Expense list as CSV (semicolon-separated, UTF-8 with BOM for Excel)."""
     with get_conn() as c:
         rows = c.execute("""
@@ -565,12 +574,13 @@ def export_csv():
         """).fetchall()
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";")
-    w.writerow(["Date", "Libellé", "Description", "Montant (€)", "Catégorie", "Payé par", "Compte", "Répartition"])
+    header, equal, custom = CSV_TEXTS.get(lang, CSV_TEXTS["fr"])
+    w.writerow(header)
     for r in rows:
         w.writerow([
             r["date"], r["label"], r["description"], f"{r['amount']:.2f}".replace(".", ","),
             r["category"], r["paid_by"], r["account"],
-            "part égale" if r["split_mode"] == "equal" else "personnalisée",
+            equal if r["split_mode"] == "equal" else custom,
         ])
     content = "\ufeff" + buf.getvalue()
     return Response(

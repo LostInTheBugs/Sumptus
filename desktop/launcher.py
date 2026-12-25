@@ -120,7 +120,23 @@ class DesktopApi:
     Downloads through <a download> are silently blocked in the Windows
     WebView: the backup exports (JSON / CSV) therefore go through a native
     "Save as" dialog — see saveTextFile() in static/app.js.
+
+    The port changes at every start, so the page cannot remember the chosen
+    language by itself: it is kept in a small file of the data folder.
     """
+
+    def __init__(self, data) -> None:
+        self._language_file = data / "language.txt"
+
+    def save_language(self, code: str) -> None:
+        self._language_file.write_text(str(code)[:2], encoding="utf-8")
+
+    def _language(self) -> str:
+        try:
+            code = self._language_file.read_text(encoding="utf-8").strip()
+        except OSError:
+            return ""
+        return code if len(code) == 2 and code.isascii() and code.isalpha() else ""
 
     def save_file(self, filename: str, content: str, path=None, b64: bool = False) -> dict:
         import base64 as _base64
@@ -200,8 +216,10 @@ def main() -> None:
         sw, sh = screen_size()
         w = min(1320, max(900, sw - 80))
         h = min(880, max(600, sh - 120))
-        webview.create_window("Sumptus", url, width=w, height=h, min_size=(760, 540),
-                              js_api=DesktopApi())
+        api = DesktopApi(data)
+        language = api._language()
+        webview.create_window("Sumptus", url + (f"?lang={language}" if language else ""), width=w, height=h, min_size=(760, 540),
+                              js_api=api)
         # The start() callback runs once the window is up: proof of a native
         # window, recorded in desktop.log (support & CI).
         webview.start(lambda: log_desktop(base, f"native window open — server {url}"))

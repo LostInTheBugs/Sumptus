@@ -3,6 +3,9 @@
 
 const $ = (sel) => document.querySelector(sel);
 
+translatePage(); // i18n.js : avant tout affichage
+setupLanguageChoice();
+
 const state = {
   members: [],
   accounts: [],
@@ -31,7 +34,7 @@ const state = {
 
 const fmtEUR = (v) => {
   if (document.body.classList.contains("discreet")) return "•••";
-  return new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(v || 0);
+  return new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" }).format(v || 0);
 };
 
 const fmtDate = (iso) => {
@@ -41,10 +44,11 @@ const fmtDate = (iso) => {
 
 /* Couleurs des séries annuelles + mois abrégés (partagés par les graphiques) */
 const YEAR_PALETTE = ["#4f8ef7", "#35c07a", "#f7b731", "#ef5b6d", "#a55eea", "#fd9644", "#20bf6b", "#45aaf2"];
-const MONTHS_FR = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Aoû", "Sep", "Oct", "Nov", "Déc"];
+const MONTHS = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Aoû", "Sep", "Oct", "Nov", "Déc"].map((m) => t(m));
 
 /* Montant pour les infobulles/axes des graphiques (indépendant du mode discret, les graphiques sont floutés) */
-const fmtChartEUR = (v) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 2 }).format(v || 0);
+const fmtChartEUR = (v) => new Intl.NumberFormat(locale, { style: "currency", currency: "EUR", maximumFractionDigits: 2 }).format(v || 0);
+const fmtAxisEUR = (v) => new Intl.NumberFormat(locale, { style: "currency", currency: "EUR", minimumFractionDigits: 0 }).format(v);
 
 async function api(path, opts = {}) {
   const res = await fetch("/api" + path, {
@@ -56,7 +60,7 @@ async function api(path, opts = {}) {
     let msg = res.statusText;
     try {
       const data = await res.json();
-      if (typeof data.detail === "string") msg = data.detail;
+      if (typeof data.detail === "string") msg = tServer(data.detail);
       else if (Array.isArray(data.detail)) {
         msg = data.detail.map((d) => `${(d.loc || []).slice(1).join(".")} : ${d.msg}`).join(" · ");
       } else if (data.detail) msg = JSON.stringify(data.detail);
@@ -90,7 +94,7 @@ function applyDiscreetState() {
   document.body.classList.toggle("discreet", on);
   const btn = $("#discreet-toggle");
   btn.classList.toggle("active", on);
-  btn.textContent = on ? "👁️ Discret" : "🙈 Mode discret";
+  btn.textContent = on ? t("👁️ Discret") : t("🙈 Mode discret");
   return on;
 }
 
@@ -129,7 +133,8 @@ function renderAll() {
   renderExpenses();
   renderRecurring();
   renderSettings();
-  $("#footer-status").textContent = `${state.expenses.length} dépenses · ${state.members.length} membre(s)`;
+  $("#footer-status").textContent = tn(state.expenses.length, "{n} dépense", "{n} dépenses")
+    + " · " + tn(state.members.length, "{n} membre", "{n} membres");
 }
 
 /* ---------- Dashboard ---------- */
@@ -141,22 +146,22 @@ function renderDashboard() {
   const total = s.totals?.total || 0;
   const avg = (s.by_month?.length || 0) > 0 ? total / s.by_month.length : 0;
   cards.innerHTML = `
-    <div class="card"><div class="label">Total dépensé</div><div class="value">${fmtEUR(total)}</div>
-      <div class="sub">${s.totals?.count ?? 0} dépenses</div></div>
-    <div class="card"><div class="label">Ce mois-ci</div><div class="value">${fmtEUR(cur?.total || 0)}</div>
-      <div class="sub">${cur?.n ?? 0} dépenses</div></div>
-    <div class="card"><div class="label">Moyenne / mois</div><div class="value">${fmtEUR(avg)}</div></div>
+    <div class="card"><div class="label">${t("Total dépensé")}</div><div class="value">${fmtEUR(total)}</div>
+      <div class="sub">${tn(s.totals?.count ?? 0, "{n} dépense", "{n} dépenses")}</div></div>
+    <div class="card"><div class="label">${t("Ce mois-ci")}</div><div class="value">${fmtEUR(cur?.total || 0)}</div>
+      <div class="sub">${tn(cur?.n ?? 0, "{n} dépense", "{n} dépenses")}</div></div>
+    <div class="card"><div class="label">${t("Moyenne / mois")}</div><div class="value">${fmtEUR(avg)}</div></div>
   `;
 
   // Balance
   const bal = state.balance;
   const el = $("#dash-balance");
   if (!bal.members.length) {
-    el.innerHTML = '<p class="muted">Ajoute des membres et des dépenses pour voir la balance.</p>';
+    el.innerHTML = `<p class="muted">${t("Ajoute des membres et des dépenses pour voir la balance.")}</p>`;
   } else {
     el.innerHTML = `
       <table>
-        <thead><tr><th>Membre</th><th class="num">A payé</th><th class="num">Devait</th><th class="num">Solde</th></tr></thead>
+        <thead><tr><th>${t("Membre")}</th><th class="num">${t("A payé")}</th><th class="num">${t("Devait")}</th><th class="num">${t("Solde")}</th></tr></thead>
         <tbody>
           ${bal.members.map((m) => `
             <tr>
@@ -167,11 +172,11 @@ function renderDashboard() {
             </tr>`).join("")}
         </tbody>
       </table>
-      ${bal.debts.length ? `<h3 style="font-size:13px;margin:12px 0 6px;color:var(--muted)">Remboursements</h3><table>
+      ${bal.debts.length ? `<h3 style="font-size:13px;margin:12px 0 6px;color:var(--muted)">${t("Remboursements")}</h3><table>
         <tbody>${bal.debts.map((d) => `
           <tr><td>${escapeHtml(d.from_name)}</td><td class="num">→</td><td>${escapeHtml(d.to_name)}</td>
           <td class="num"><b>${fmtEUR(d.amount)}</b></td></tr>`).join("")}
-        </tbody></table>` : `<p class="muted" style="margin-top:8px">✅ Tout est équilibré !</p>`}`;
+        </tbody></table>` : `<p class="muted" style="margin-top:8px">${t("✅ Tout est équilibré !")}</p>`}`;
   }
 
 }
@@ -182,10 +187,10 @@ function renderDetails() {
   // Catégories
   const curCats = s.detail ? s.detail.by_category : s.by_category;
   const curTotal = s.detail ? s.detail.total : (s.totals?.total || 0);
-  $("#dash-cat-period").textContent = s.detail ? `(${s.detail.month})` : "(tout)";
+  $("#dash-cat-period").textContent = s.detail ? `(${s.detail.month})` : t("(tout)");
   const catEl = $("#dash-categories");
   if (!curCats.length) {
-    catEl.innerHTML = '<p class="muted">Aucune dépense.</p>';
+    catEl.innerHTML = `<p class="muted">${t("Aucune dépense.")}</p>`;
   } else {
     catEl.innerHTML = curCats.map((c) => `
       <div class="bar-row">
@@ -220,10 +225,10 @@ function renderDashMonths(s) {
   // Vue 1 : 1 ligne = 1 an
   const yearsEl = $("#dash-years");
   if (!years.length) {
-    yearsEl.innerHTML = '<p class="muted">Aucune donnée.</p>';
+    yearsEl.innerHTML = `<p class="muted">${t("Aucune donnée.")}</p>`;
   } else {
     yearsEl.innerHTML = `<table>
-      <thead><tr><th>Année</th><th class="num">Dépensé</th><th class="num">Nb</th><th class="num">Évolution</th></tr></thead>
+      <thead><tr><th>${t("Année")}</th><th class="num">${t("Dépensé")}</th><th class="num">${t("Nb")}</th><th class="num">${t("Évolution")}</th></tr></thead>
       <tbody>${years.map((y, i) => {
         const d = byYear[y];
         const prev = i > 0 ? byYear[years[i - 1]].total : null;
@@ -233,7 +238,7 @@ function renderDashMonths(s) {
           <td class="num">${fmtEUR(d.total)}</td>
           <td class="num">${d.n}</td>
           <td class="num">${evol === null ? '<span class="muted">—</span>'
-            : `<span class="${evol >= 0 ? "debt-bad" : "debt-ok"}">${evol >= 0 ? "+" : ""}${evol.toFixed(1)} %</span>`}</td>
+            : `<span class="${evol >= 0 ? "debt-bad" : "debt-ok"}">${t("{n} %", { n: (evol >= 0 ? "+" : "") + evol.toFixed(1) })}</span>`}</td>
         </tr>`;
       }).join("")}</tbody></table>`;
   }
@@ -250,10 +255,10 @@ function renderDashMonths(s) {
       dashMonthlyChart = new Chart($("#chart-dash-monthly"), {
       type: "bar",
       data: {
-        labels: MONTHS_FR,
+        labels: MONTHS,
         datasets: years.map((yr, i) => ({
           label: yr,
-          data: MONTHS_FR.map((_, mi) => byMonth[`${yr}-${String(mi + 1).padStart(2, "0")}`] ?? 0),
+          data: MONTHS.map((_, mi) => byMonth[`${yr}-${String(mi + 1).padStart(2, "0")}`] ?? 0),
           backgroundColor: palette[i % palette.length], borderRadius: 4, maxBarThickness: 34,
         })),
       },
@@ -263,11 +268,11 @@ function renderDashMonths(s) {
           legend: { labels: { color: "#8fa3bf", font: { size: 12 } } },
           tooltip: { backgroundColor: "#1d2a40", titleColor: "#e8eef7", bodyColor: "#e8eef7",
                      borderColor: "#2c3e60", borderWidth: 1,
-                     callbacks: { label: (ctx) => ` ${ctx.parsed.y} €` } },
+                     callbacks: { label: (ctx) => ` ${fmtChartEUR(ctx.parsed.y)}` } },
         },
         scales: {
           x: { ticks: { color: "#8fa3bf" }, grid: { color: "#1d2a40" } },
-          y: { ticks: { color: "#8fa3bf", callback: (v) => v + " €" }, grid: { color: "#1d2a40" } },
+          y: { ticks: { color: "#8fa3bf", callback: fmtAxisEUR }, grid: { color: "#1d2a40" } },
         },
       },
     });
@@ -280,14 +285,14 @@ function renderDashLabels() {
   const el = $("#dash-labels");
   const labels = state.labels || [];
   if (!labels.length) {
-    el.innerHTML = '<p class="muted">Aucune dépense.</p>';
+    el.innerHTML = `<p class="muted">${t("Aucune dépense.")}</p>`;
     return;
   }
   const years = [...new Set(labels.flatMap((l) => Object.keys(l.years)))].sort();
   const q = (state.dashLabelFilter || "").toLowerCase();
   const rows = labels.filter((l) => !q || l.label.toLowerCase().includes(q));
   el.innerHTML = `<div class="label-scroll"><table>
-    <thead><tr><th>Libellé</th><th class="num">Nb</th><th class="num">Total</th>
+    <thead><tr><th>${t("Libellé")}</th><th class="num">${t("Nb")}</th><th class="num">${t("Total")}</th>
       ${years.map((y) => `<th class="num">${y}</th>`).join("")}</tr></thead>
     <tbody>${rows.map((l) => `<tr>
       <td>${escapeHtml(l.label)}</td>
@@ -311,7 +316,7 @@ function renderCatEvo() {
   const spent = new Map((s.by_category || []).map((c) => [String(c.id), c.total]));
   const cats = [...(state.categories || [])].sort((a, b) =>
     ((spent.get(String(b.id)) ?? -1) - (spent.get(String(a.id)) ?? -1))
-    || String(a.name).localeCompare(String(b.name), "fr"));
+    || String(a.name).localeCompare(String(b.name), lang));
 
   // Reconstruit la liste en conservant la catégorie choisie (sinon la première)
   const wanted = state.catEvoCat != null ? String(state.catEvoCat) : "";
@@ -337,7 +342,7 @@ function renderCatEvo() {
   const years = Object.keys(byYear).sort();
 
   const hasData = years.length > 0;
-  empty.textContent = cats.length ? "Aucune dépense pour cette catégorie." : "Aucune catégorie.";
+  empty.textContent = cats.length ? t("Aucune dépense pour cette catégorie.") : t("Aucune catégorie.");
   empty.classList.toggle("hidden", hasData);
   box.classList.toggle("hidden", !hasData);
   if (!hasData) return;
@@ -370,7 +375,7 @@ function renderCatEvo() {
         plugins: {
           legend: { display: false },
           tooltip: { ...chartTooltip, callbacks: {
-            label: (ctx) => ` ${fmtChartEUR(ctx.parsed.y)} · ${byYear[ctx.label].n} dépense(s)` } },
+            label: (ctx) => ` ${fmtChartEUR(ctx.parsed.y)} · ${tn(byYear[ctx.label].n, "{n} dépense", "{n} dépenses")}` } },
         },
         scales,
       },
@@ -380,7 +385,7 @@ function renderCatEvo() {
     catEvoChart = new Chart($("#chart-catevo"), {
       type: "bar",
       data: {
-        labels: MONTHS_FR,
+        labels: MONTHS,
         datasets: years.map((y, i) => ({
           label: y, data: byYear[y].months,
           backgroundColor: YEAR_PALETTE[i % YEAR_PALETTE.length], borderRadius: 4, maxBarThickness: 34,
@@ -391,7 +396,7 @@ function renderCatEvo() {
         plugins: {
           legend: { labels: { color: "#8fa3bf", font: { size: 12 } } },
           tooltip: { ...chartTooltip, callbacks: {
-            label: (ctx) => ` ${fmtChartEUR(ctx.parsed.y)} · ${byYear[ctx.dataset.label].counts[ctx.dataIndex]} dépense(s)` } },
+            label: (ctx) => ` ${fmtChartEUR(ctx.parsed.y)} · ${tn(byYear[ctx.dataset.label].counts[ctx.dataIndex], "{n} dépense", "{n} dépenses")}` } },
         },
         scales,
       },
@@ -411,18 +416,21 @@ function chartDefaults() {
       tooltip: {
         backgroundColor: "#1d2a40", titleColor: "#e8eef7", bodyColor: "#e8eef7",
         borderColor: "#2c3e60", borderWidth: 1,
-        callbacks: { label: (ctx) => ` ${ctx.parsed.y ?? ctx.parsed} €` },
+        callbacks: { label: (ctx) => ` ${fmtChartEUR(ctx.parsed.y ?? ctx.parsed)}` },
       },
     },
     scales: {
       x: { ticks: { color: "#8fa3bf" }, grid: { color: "#1d2a40" } },
-      y: { ticks: { color: "#8fa3bf", callback: (v) => v + " €" }, grid: { color: "#1d2a40" } },
+      y: { ticks: { color: "#8fa3bf", callback: fmtAxisEUR }, grid: { color: "#1d2a40" } },
     },
   };
 }
 
 async function renderCharts() {
   const a = await api("/stats/analytics");
+  for (const c of [...a.by_category, ...a.by_category_year]) {
+    if (c.cid === null) c.name = t("Autres"); // dépenses sans catégorie
+  }
   Object.values(charts).forEach((c) => c?.destroy());
   charts = {};
 
@@ -433,7 +441,7 @@ async function renderCharts() {
     data: {
       labels: years,
       datasets: [{
-        label: "Total (€)", data: a.by_year.map((y) => y.total),
+        label: t("Total (€)"), data: a.by_year.map((y) => y.total),
         backgroundColor: "#4f8ef7", borderRadius: 8, maxBarThickness: 90,
       }],
     },
@@ -457,7 +465,7 @@ async function renderCharts() {
         legend: { position: "right", labels: { color: "#8fa3bf", font: { size: 12 }, boxWidth: 14 } },
         tooltip: { backgroundColor: "#1d2a40", titleColor: "#e8eef7", bodyColor: "#e8eef7",
                    borderColor: "#2c3e60", borderWidth: 1,
-                   callbacks: { label: (ctx) => ` ${ctx.parsed} €` } },
+                   callbacks: { label: (ctx) => ` ${fmtChartEUR(ctx.parsed)}` } },
       },
     },
   });
@@ -496,7 +504,7 @@ async function renderCharts() {
       ...chartDefaults(),
       scales: {
         x: { stacked: true, ticks: { color: "#8fa3bf" }, grid: { color: "#1d2a40" } },
-        y: { stacked: true, ticks: { color: "#8fa3bf", callback: (v) => v + " €" }, grid: { color: "#1d2a40" } },
+        y: { stacked: true, ticks: { color: "#8fa3bf", callback: fmtAxisEUR }, grid: { color: "#1d2a40" } },
       },
     },
   });
@@ -508,7 +516,7 @@ function renderExpenses() {
   const keep = (sel) => { const v = sel.value; sel.innerHTML = ""; return v; };
   const catSel = $("#exp-category");
   const catVal = keep(catSel);
-  catSel.innerHTML = '<option value="">— aucune —</option>' +
+  catSel.innerHTML = `<option value="">${t("— aucune —")}</option>` +
     state.categories.map((c) => `<option value="${c.id}">${c.icon} ${escapeHtml(c.name)}</option>`).join("");
   catSel.value = catVal;
 
@@ -529,7 +537,7 @@ function renderExpenses() {
 }
 
 /* ---------- Liste : tri + filtres par colonne ---------- */
-const FILTERABLE_COLS = { date: "Date", category: "Catégorie", paidBy: "Payé par", amount: "Montant" };
+const FILTERABLE_COLS = { date: t("Date"), category: t("Catégorie"), paidBy: t("Payé par"), amount: t("Montant") };
 
 function isAnyColumnFilterActive() {
   const f = state.filters;
@@ -575,10 +583,10 @@ function colHeader(col, title, filterable) {
   const { col: sc, dir } = state.sort;
   const filtered = state.filters[col]?.on;
   return `<th data-col="${col}">
-    <span class="th-label${filtered ? " filtered" : ""}" ${filterable ? `data-filter-col="${col}" title="Filtrer"` : ""}>${title}</span>
+    <span class="th-label${filtered ? " filtered" : ""}" ${filterable ? `data-filter-col="${col}" title="${t("Filtrer")}"` : ""}>${title}</span>
     <span class="sort-btns">
-      <button class="sort-btn${sc === col && dir === "asc" ? " active" : ""}" data-sort="${col}" data-dir="asc" title="Tri croissant">▲</button>
-      <button class="sort-btn${sc === col && dir === "desc" ? " active" : ""}" data-sort="${col}" data-dir="desc" title="Tri décroissant">▼</button>
+      <button class="sort-btn${sc === col && dir === "asc" ? " active" : ""}" data-sort="${col}" data-dir="asc" title="${t("Tri croissant")}">▲</button>
+      <button class="sort-btn${sc === col && dir === "desc" ? " active" : ""}" data-sort="${col}" data-dir="desc" title="${t("Tri décroissant")}">▼</button>
     </span>
   </th>`;
 }
@@ -592,33 +600,34 @@ function renderExpenseTable() {
   list = applySort(list);
 
   const el = $("#expense-list");
-  const emptyMsg = '<p class="empty">Aucune dépense' + (state.filterMonth ? " ce mois-ci" : "") +
-    (isAnyColumnFilterActive() ? " correspondant aux filtres" : "") + '.</p>';
+  const emptyMsg = `<p class="empty">${isAnyColumnFilterActive()
+    ? (state.filterMonth ? t("Aucune dépense ce mois-ci correspondant aux filtres.") : t("Aucune dépense correspondant aux filtres."))
+    : (state.filterMonth ? t("Aucune dépense ce mois-ci.") : t("Aucune dépense."))}</p>`;
   el.innerHTML = `<table>
     <thead><tr>
-      ${colHeader("date", "Date", true)}
-      ${colHeader("label", "Libellé", false)}
-      ${colHeader("category", "Catégorie", true)}
-      ${colHeader("paidBy", "Payé par", true)}
-      ${colHeader("amount", "Montant", true)}
+      ${colHeader("date", t("Date"), true)}
+      ${colHeader("label", t("Libellé"), false)}
+      ${colHeader("category", t("Catégorie"), true)}
+      ${colHeader("paidBy", t("Payé par"), true)}
+      ${colHeader("amount", t("Montant"), true)}
       <th></th>
     </tr></thead>
     <tbody>${list.length ? list.map((e) => `
       <tr>
         <td>${fmtDate(e.date)}</td>
-        <td>${escapeHtml(e.label)}${e.recurring_id ? ' <span title="Dépense récurrente">🔁</span>' : ""}${e.account_name ? `<br><span class="muted" style="font-size:11px">${escapeHtml(e.account_name)}</span>` : ""}</td>
+        <td>${escapeHtml(e.label)}${e.recurring_id ? ` <span title="${t("Dépense récurrente")}">🔁</span>` : ""}${e.account_name ? `<br><span class="muted" style="font-size:11px">${escapeHtml(e.account_name)}</span>` : ""}</td>
         <td>${e.category_name ? `${e.category_icon} ${escapeHtml(e.category_name)}` : '<span class="muted">—</span>'}</td>
         <td>${escapeHtml(e.paid_by_name)}</td>
         <td class="num"><b>${fmtEUR(e.amount)}</b></td>
         <td class="row-actions">
-          <button class="small" data-edit="${e.id}" title="Modifier">✏️</button>
-          <button class="danger" data-del="${e.id}" title="Supprimer">✕</button>
+          <button class="small" data-edit="${e.id}" title="${t("Modifier")}">✏️</button>
+          <button class="danger" data-del="${e.id}" title="${t("Supprimer")}">✕</button>
         </td>
       </tr>`).join("") : `<tr><td colspan="6">${emptyMsg}</td></tr>`}</tbody>
   </table>`;
   el.querySelectorAll("[data-del]").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      if (!confirm("Supprimer cette dépense ?")) return;
+      if (!confirm(t("Supprimer cette dépense ?"))) return;
       await api("/expenses/" + btn.dataset.del, { method: "DELETE" });
       await loadAll();
     });
@@ -669,7 +678,7 @@ function openFilterPopover(col, anchor) {
 
 function filterPopoverContent(col) {
   const f = state.filters;
-  const head = `<div class="pop-head"><b>${FILTERABLE_COLS[col]}</b><button type="button" class="small" data-f-close title="Fermer">✕</button></div>`;
+  const head = `<div class="pop-head"><b>${FILTERABLE_COLS[col]}</b><button type="button" class="small" data-f-close title="${t("Fermer")}">✕</button></div>`;
   if (col === "category" || col === "paidBy") {
     const items = col === "category"
       ? state.categories.map((c) => ({ id: c.id, label: `${c.icon} ${escapeHtml(c.name)}` }))
@@ -678,25 +687,25 @@ function filterPopoverContent(col) {
     const hasUncat = col === "category" && state.expenses.some((e) => e.category_id === null);
     return head + `
       <div class="pop-actions">
-        <button type="button" class="small" data-f-all>Tout</button>
-        <button type="button" class="small" data-f-none>Rien</button>
+        <button type="button" class="small" data-f-all>${t("Tout")}</button>
+        <button type="button" class="small" data-f-none>${t("Rien")}</button>
       </div>
       <div class="pop-list">
         ${items.map((it) => `
           <label><input type="checkbox" value="${it.id}" ${sel.has(it.id) ? "checked" : ""}> <span>${it.label}</span></label>`).join("")}
-        ${hasUncat ? `<label><input type="checkbox" value="__none__" ${sel.has("__none__") ? "checked" : ""}> <span class="muted">— sans catégorie —</span></label>` : ""}
+        ${hasUncat ? `<label><input type="checkbox" value="__none__" ${sel.has("__none__") ? "checked" : ""}> <span class="muted">${t("— sans catégorie —")}</span></label>` : ""}
       </div>`;
   }
   if (col === "amount") {
     return head + `
-      <label>Min (€) <input type="number" id="f-amount-min" step="0.01" min="0" placeholder="0,00" value="${escapeHtml(f.amount.min)}"></label>
+      <label>Min (€) <input type="number" id="f-amount-min" step="0.01" min="0" placeholder="${t("0,00")}" value="${escapeHtml(f.amount.min)}"></label>
       <label>Max (€) <input type="number" id="f-amount-max" step="0.01" min="0" placeholder="∞" value="${escapeHtml(f.amount.max)}"></label>
-      <div class="pop-actions" style="margin-top:8px;margin-bottom:0"><button type="button" class="small" data-f-clear>Effacer</button></div>`;
+      <div class="pop-actions" style="margin-top:8px;margin-bottom:0"><button type="button" class="small" data-f-clear>${t("Effacer")}</button></div>`;
   }
   return head + `
-    <label>Du <input type="date" id="f-date-from" value="${escapeHtml(f.date.from)}"></label>
-    <label>Au <input type="date" id="f-date-to" value="${escapeHtml(f.date.to)}"></label>
-    <div class="pop-actions" style="margin-top:8px;margin-bottom:0"><button type="button" class="small" data-f-clear>Effacer</button></div>`;
+    <label>${t("Du")} <input type="date" id="f-date-from" value="${escapeHtml(f.date.from)}"></label>
+    <label>${t("Au")} <input type="date" id="f-date-to" value="${escapeHtml(f.date.to)}"></label>
+    <div class="pop-actions" style="margin-top:8px;margin-bottom:0"><button type="button" class="small" data-f-clear>${t("Effacer")}</button></div>`;
 }
 
 function bindFilterPopover(col, pop) {
@@ -759,13 +768,13 @@ document.addEventListener("scroll", closeFilterPopover, true);
 /* ---------- Édition d'une dépense (modal) ---------- */
 function startEditExpense(e) { // e.frequency présent = modèle récurrent (recurring.js)
   state.editingExpense = e;
-  $("#edit-title").textContent = e.frequency ? "🔁 Modifier la dépense récurrente" : "✏️ Modifier la dépense";
-  $("#edit-date-name").textContent = e.frequency ? "Prochaine échéance" : "Date";
+  $("#edit-title").textContent = e.frequency ? t("🔁 Modifier la dépense récurrente") : t("✏️ Modifier la dépense");
+  $("#edit-date-name").textContent = e.frequency ? t("Prochaine échéance") : t("Date");
   $("#edit-frequency-row").classList.toggle("hidden", !e.frequency);
   $("#edit-recurring-hint").classList.toggle("hidden", !e.frequency);
   if (e.frequency) $("#edit-frequency").value = e.frequency;
   const catSel = $("#edit-category");
-  catSel.innerHTML = '<option value="">— aucune —</option>' +
+  catSel.innerHTML = `<option value="">${t("— aucune —")}</option>` +
     state.categories.map((c) => `<option value="${c.id}">${c.icon} ${escapeHtml(c.name)}</option>`).join("");
   const paySel = $("#edit-paidby");
   paySel.innerHTML = state.members.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join("");
@@ -797,7 +806,7 @@ function renderEditSplitInputs() {
     return `
     <div class="row">
       <span style="width:140px"><span class="dot" style="background:${m.color}"></span>${escapeHtml(m.name)}</span>
-      <input type="number" step="0.01" min="0" data-member="${m.id}" placeholder="0,00" style="width:140px" value="${val}">
+      <input type="number" step="0.01" min="0" data-member="${m.id}" placeholder="${t("0,00")}" style="width:140px" value="${val}">
     </div>`;
   }).join("");
   div.querySelectorAll("input").forEach((i) => i.addEventListener("input", updateEditSplitTotal));
@@ -808,7 +817,7 @@ function updateEditSplitTotal() {
   const total = [...$("#edit-split-inputs").querySelectorAll("input")].reduce((s, i) => s + (parseFloat(i.value) || 0), 0);
   const target = parseFloat($("#edit-amount").value) || 0;
   const el = $("#edit-split-total");
-  el.textContent = `Total parts : ${fmtEUR(total)} / ${fmtEUR(target)}`;
+  el.textContent = t("Total parts : {total} / {target}", { total: fmtEUR(total), target: fmtEUR(target) });
   el.style.color = Math.abs(total - target) < 0.01 ? "var(--green)" : "var(--red)";
 }
 
@@ -838,7 +847,7 @@ $("#edit-expense-form").addEventListener("submit", async (ev) => {
     const shares = [...$("#edit-split-inputs").querySelectorAll("input")].map((i) => ({
       member_id: parseInt(i.dataset.member), amount: parseFloat(i.value) || 0,
     })).filter((s) => s.amount > 0);
-    if (!shares.length) { alert("Renseigne au moins une part"); return; }
+    if (!shares.length) { alert(t("Renseigne au moins une part")); return; }
     body.shares = shares;
   }
   try {
@@ -846,7 +855,7 @@ $("#edit-expense-form").addEventListener("submit", async (ev) => {
     await api((e.frequency ? "/recurring/" : "/expenses/") + e.id, { method: "PUT", body: JSON.stringify(body) });
     closeEditModal();
     await loadAll();
-  } catch (err) { alert("Erreur : " + err.message); }
+  } catch (err) { alert(t("Erreur : {msg}", { msg: err.message })); }
 });
 
 function renderSplitInputs() {
@@ -870,7 +879,7 @@ function renderSplitInputs() {
     return `
     <div class="row">
       <span style="width:140px"><span class="dot" style="background:${m.color}"></span>${escapeHtml(m.name)}</span>
-      <input type="number" step="0.01" min="0" data-member="${m.id}" placeholder="0,00" style="width:140px" value="${val}">
+      <input type="number" step="0.01" min="0" data-member="${m.id}" placeholder="${t("0,00")}" style="width:140px" value="${val}">
     </div>`;
   }).join("");
   div.querySelectorAll("input").forEach((i) => i.addEventListener("input", updateSplitTotal));
@@ -881,7 +890,7 @@ function updateSplitTotal() {
   const total = [...$("#split-inputs").querySelectorAll("input")].reduce((s, i) => s + (parseFloat(i.value) || 0), 0);
   const target = parseFloat($("#exp-amount").value) || 0;
   const el = $("#split-total");
-  el.textContent = `Total parts : ${fmtEUR(total)} / ${fmtEUR(target)}`;
+  el.textContent = t("Total parts : {total} / {target}", { total: fmtEUR(total), target: fmtEUR(target) });
   el.style.color = Math.abs(total - target) < 0.01 ? "var(--green)" : "var(--red)";
 }
 
@@ -918,7 +927,7 @@ $("#expense-form").addEventListener("submit", async (ev) => {
     const shares = [...$("#split-inputs").querySelectorAll("input")].map((i) => ({
       member_id: parseInt(i.dataset.member), amount: parseFloat(i.value) || 0,
     })).filter((s) => s.amount > 0);
-    if (!shares.length) { alert("Renseigne au moins une part"); return; }
+    if (!shares.length) { alert(t("Renseigne au moins une part")); return; }
     body.shares = shares;
   }
   try {
@@ -936,7 +945,7 @@ $("#expense-form").addEventListener("submit", async (ev) => {
     $("#exp-split").value = state.settings?.default_split_mode || "equal";
     renderSplitInputs();
     await loadAll();
-  } catch (err) { alert("Erreur : " + err.message); }
+  } catch (err) { alert(t("Erreur : {msg}", { msg: err.message })); }
 });
 
 $("#exp-filter-month").addEventListener("change", async () => {
@@ -994,11 +1003,11 @@ function renderSettings() {
   mList.innerHTML = state.members.length
     ? state.members.map((m) => `
       <li data-mid="${m.id}"><span><span class="dot" style="background:${m.color}"></span>${escapeHtml(m.name)}</span>
-      <span class="row-actions"><button class="small" data-medit="${m.id}" title="Modifier">✏️</button>
+      <span class="row-actions"><button class="small" data-medit="${m.id}" title="${t("Modifier")}">✏️</button>
       <button class="danger" data-mdel="${m.id}">✕</button></span></li>`).join("")
-    : '<li class="muted">Aucun membre.</li>';
+    : `<li class="muted">${t("Aucun membre.")}</li>`;
   mList.querySelectorAll("[data-mdel]").forEach((b) => b.addEventListener("click", async () => {
-    if (!confirm("Supprimer ce membre ?")) return;
+    if (!confirm(t("Supprimer ce membre ?"))) return;
     await api("/members/" + b.dataset.mdel, { method: "DELETE" });
     await loadAll();
   }));
@@ -1010,7 +1019,7 @@ function renderSettings() {
         <input type="text" value="${escapeHtml(m.name)}" style="flex:1" required>
         <input type="color" value="${m.color}">
         <button type="submit" class="primary">OK</button>
-        <button type="button" class="small" data-cancel>Annuler</button>
+        <button type="button" class="small" data-cancel>${t("Annuler")}</button>
       </form>`;
     li.querySelector("[data-cancel]").addEventListener("click", renderSettings);
     li.querySelector("form").addEventListener("submit", async (ev) => {
@@ -1021,25 +1030,25 @@ function renderSettings() {
           name: name.value.trim(), color: color.value,
         })});
         await loadAll();
-      } catch (err) { alert("Erreur : " + err.message); }
+      } catch (err) { alert(t("Erreur : {msg}", { msg: err.message })); }
     });
   }));
 
   // Comptes (owner select)
   const ownerSel = $("#account-owner");
-  ownerSel.innerHTML = '<option value="">— joint —</option>' +
+  ownerSel.innerHTML = `<option value="">${t("— joint —")}</option>` +
     state.members.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join("");
   const aList = $("#account-list");
   aList.innerHTML = state.accounts.length
     ? state.accounts.map((a) => {
         const owner = state.members.find((m) => m.id === a.owner_id);
-        return `<li data-aid="${a.id}"><span>🏦 ${escapeHtml(a.name)} <span class="badge">${a.type === "perso" && owner ? "perso " + escapeHtml(owner.name) : "joint"}</span></span>
-        <span class="row-actions"><button class="small" data-aedit="${a.id}" title="Modifier">✏️</button>
+        return `<li data-aid="${a.id}"><span>🏦 ${escapeHtml(a.name)} <span class="badge">${a.type === "perso" && owner ? t("perso {name}", { name: escapeHtml(owner.name) }) : t("joint")}</span></span>
+        <span class="row-actions"><button class="small" data-aedit="${a.id}" title="${t("Modifier")}">✏️</button>
         <button class="danger" data-adel="${a.id}">✕</button></span></li>`;
       }).join("")
-    : '<li class="muted">Aucun compte.</li>';
+    : `<li class="muted">${t("Aucun compte.")}</li>`;
   aList.querySelectorAll("[data-adel]").forEach((b) => b.addEventListener("click", async () => {
-    if (!confirm("Supprimer ce compte ?")) return;
+    if (!confirm(t("Supprimer ce compte ?"))) return;
     await api("/accounts/" + b.dataset.adel, { method: "DELETE" });
     await loadAll();
   }));
@@ -1051,9 +1060,9 @@ function renderSettings() {
         <input type="text" value="${escapeHtml(a.name)}" style="flex:1" required>
         <select data-owner>${state.members.map((m) =>
           `<option value="${m.id}" ${a.owner_id === m.id ? "selected" : ""}>${escapeHtml(m.name)}</option>`).join("")}
-          <option value="" ${!a.owner_id ? "selected" : ""}>— joint —</option></select>
+          <option value="" ${!a.owner_id ? "selected" : ""}>${t("— joint —")}</option></select>
         <button type="submit" class="primary">OK</button>
-        <button type="button" class="small" data-cancel>Annuler</button>
+        <button type="button" class="small" data-cancel>${t("Annuler")}</button>
       </form>`;
     li.querySelector("[data-cancel]").addEventListener("click", renderSettings);
     li.querySelector("form").addEventListener("submit", async (ev) => {
@@ -1066,7 +1075,7 @@ function renderSettings() {
           type: ownerSel.value ? "perso" : "joint",
         })});
         await loadAll();
-      } catch (err) { alert("Erreur : " + err.message); }
+      } catch (err) { alert(t("Erreur : {msg}", { msg: err.message })); }
     });
   }));
 
@@ -1074,12 +1083,12 @@ function renderSettings() {
   const cList = $("#category-list");
   cList.innerHTML = state.categories.length
     ? state.categories.map((c) => `
-      <li data-cid="${c.id}"><span><span class="icon">${c.icon}</span>${escapeHtml(c.name)}${c.budget ? ` <span class="muted">· budget ${fmtEUR(c.budget)} / mois</span>` : ""}</span>
-      <span class="row-actions"><button class="small" data-cedit="${c.id}" title="Modifier">✏️</button>
+      <li data-cid="${c.id}"><span><span class="icon">${c.icon}</span>${escapeHtml(c.name)}${c.budget ? ` <span class="muted">· ${t("budget {amount} / mois", { amount: fmtEUR(c.budget) })}</span>` : ""}</span>
+      <span class="row-actions"><button class="small" data-cedit="${c.id}" title="${t("Modifier")}">✏️</button>
       <button class="danger" data-cdel="${c.id}">✕</button></span></li>`).join("")
-    : '<li class="muted">Aucune catégorie.</li>';
+    : `<li class="muted">${t("Aucune catégorie.")}</li>`;
   cList.querySelectorAll("[data-cdel]").forEach((b) => b.addEventListener("click", async () => {
-    if (!confirm("Supprimer cette catégorie ?")) return;
+    if (!confirm(t("Supprimer cette catégorie ?"))) return;
     await api("/categories/" + b.dataset.cdel, { method: "DELETE" });
     await loadAll();
   }));
@@ -1091,9 +1100,9 @@ function renderSettings() {
         <input type="text" value="${escapeHtml(c.name)}" style="flex:1" required>
         <input type="text" value="${escapeHtml(c.icon)}" maxlength="4" style="width:60px">
         <input type="color" value="${c.color}">
-        <input type="number" value="${c.budget ?? ""}" min="0.01" step="0.01" placeholder="Budget / mois (€)" title="Budget mensuel, vide = aucun" style="width:160px">
+        <input type="number" value="${c.budget ?? ""}" min="0.01" step="0.01" placeholder="${t("Budget / mois (€)")}" title="${t("Budget mensuel, vide = aucun")}" style="width:180px">
         <button type="submit" class="primary">OK</button>
-        <button type="button" class="small" data-cancel>Annuler</button>
+        <button type="button" class="small" data-cancel>${t("Annuler")}</button>
       </form>`;
     li.querySelector("[data-cancel]").addEventListener("click", renderSettings);
     li.querySelector("form").addEventListener("submit", async (ev) => {
@@ -1105,37 +1114,37 @@ function renderSettings() {
           budget: budget.value ? parseFloat(budget.value) : null,
         })});
         await loadAll();
-      } catch (err) { alert("Erreur : " + err.message); }
+      } catch (err) { alert(t("Erreur : {msg}", { msg: err.message })); }
     });
   }));
 
   // Libellés → catégories
   const lcCatSel = $("#lc-category");
-  lcCatSel.innerHTML = '<option value="">— catégorie —</option>' +
+  lcCatSel.innerHTML = `<option value="">${t("— catégorie —")}</option>` +
     state.categories.map((c) => `<option value="${c.id}">${c.icon} ${escapeHtml(c.name)}</option>`).join("");
   const lcMap = state.labelCategories || {};
-  const lcLabels = Object.keys(lcMap).sort((a, b) => a.localeCompare(b, "fr"));
-  $("#labelcat-count").textContent = lcLabels.length ? `${lcLabels.length} liaison(s)` : "aucune liaison";
+  const lcLabels = Object.keys(lcMap).sort((a, b) => a.localeCompare(b, lang));
+  $("#labelcat-count").textContent = lcLabels.length ? tn(lcLabels.length, "{n} liaison", "{n} liaisons") : t("aucune liaison");
   const lcList = $("#labelcat-list");
   lcList.innerHTML = lcLabels.length
     ? lcLabels.map((label) => {
         const lcCat = state.categories.find((c) => c.id === lcMap[label]);
         return `<li><span style="flex:1">${escapeHtml(label)}</span>
-          <span class="muted">${lcCat ? `${lcCat.icon} ${escapeHtml(lcCat.name)}` : "⚠️ catégorie supprimée"}</span>
-          <span class="row-actions"><button class="small" data-lcedit="${escapeHtml(label)}" title="Modifier">✏️</button>
-          <button class="danger" data-lcdel="${escapeHtml(label)}" title="Supprimer">✕</button></span></li>`;
+          <span class="muted">${lcCat ? `${lcCat.icon} ${escapeHtml(lcCat.name)}` : t("⚠️ catégorie supprimée")}</span>
+          <span class="row-actions"><button class="small" data-lcedit="${escapeHtml(label)}" title="${t("Modifier")}">✏️</button>
+          <button class="danger" data-lcdel="${escapeHtml(label)}" title="${t("Supprimer")}">✕</button></span></li>`;
       }).join("")
-    : '<li class="muted">Aucune liaison — utilise « ✨ Depuis l\'historique » ou lie un libellé à la main.</li>';
+    : `<li class="muted">${t("Aucune liaison — utilise « ✨ Depuis l'historique » ou lie un libellé à la main.")}</li>`;
   lcList.querySelectorAll("[data-lcdel]").forEach((b) => b.addEventListener("click", async () => {
     const label = b.dataset.lcdel;
-    if (!confirm(`Supprimer la liaison « ${label} » ?`)) return;
+    if (!confirm(t("Supprimer la liaison « {label} » ?", { label }))) return;
     const next = { ...lcMap };
     delete next[label];
     try {
       const res = await api("/label-categories", { method: "PUT", body: JSON.stringify({ mapping: next }) });
       state.labelCategories = res.mapping;
       renderSettings();
-    } catch (err) { alert("Erreur : " + err.message); }
+    } catch (err) { alert(t("Erreur : {msg}", { msg: err.message })); }
   }));
   lcList.querySelectorAll("[data-lcedit]").forEach((b) => b.addEventListener("click", () => {
     const label = b.dataset.lcedit;
@@ -1147,7 +1156,7 @@ function renderSettings() {
         <select>${state.categories.map((c) =>
           `<option value="${c.id}" ${lcCat && lcCat.id === c.id ? "selected" : ""}>${c.icon} ${escapeHtml(c.name)}</option>`).join("")}</select>
         <button type="submit" class="primary">OK</button>
-        <button type="button" class="small" data-cancel>Annuler</button>
+        <button type="button" class="small" data-cancel>${t("Annuler")}</button>
       </form>`;
     li.querySelector("[data-cancel]").addEventListener("click", renderSettings);
     li.querySelector("form").addEventListener("submit", async (ev) => {
@@ -1160,7 +1169,7 @@ function renderSettings() {
         const res = await api("/label-categories", { method: "PUT", body: JSON.stringify({ mapping: next }) });
         state.labelCategories = res.mapping;
         renderSettings();
-      } catch (err) { alert("Erreur : " + err.message); }
+      } catch (err) { alert(t("Erreur : {msg}", { msg: err.message })); }
     });
   }));
 }
@@ -1168,7 +1177,7 @@ function renderSettings() {
 function updateSettingsSharesTotal() {
   const total = [...$("#settings-shares-inputs").querySelectorAll("input")].reduce((s, i) => s + (parseFloat(i.value) || 0), 0);
   const el = $("#settings-shares-total");
-  el.textContent = `Total : ${total} %`;
+  el.textContent = t("Total : {total} %", { total });
   el.style.color = Math.abs(total - 100) < 0.01 ? "var(--green)" : "var(--red)";
 }
 
@@ -1188,8 +1197,8 @@ $("#settings-save").addEventListener("click", async () => {
     state.settings = await api("/settings");
     renderSettings();
     renderSplitInputs();
-    alert("Répartition par défaut enregistrée ✅");
-  } catch (err) { alert("Erreur : " + err.message); }
+    alert(t("Répartition par défaut enregistrée ✅"));
+  } catch (err) { alert(t("Erreur : {msg}", { msg: err.message })); }
 });
 
 $("#member-form").addEventListener("submit", async (ev) => {
@@ -1200,7 +1209,7 @@ $("#member-form").addEventListener("submit", async (ev) => {
     })});
     ev.target.reset();
     await loadAll();
-  } catch (err) { alert("Erreur : " + err.message); }
+  } catch (err) { alert(t("Erreur : {msg}", { msg: err.message })); }
 });
 
 $("#account-form").addEventListener("submit", async (ev) => {
@@ -1213,7 +1222,7 @@ $("#account-form").addEventListener("submit", async (ev) => {
     })});
     ev.target.reset();
     await loadAll();
-  } catch (err) { alert("Erreur : " + err.message); }
+  } catch (err) { alert(t("Erreur : {msg}", { msg: err.message })); }
 });
 
 $("#category-form").addEventListener("submit", async (ev) => {
@@ -1227,7 +1236,7 @@ $("#category-form").addEventListener("submit", async (ev) => {
     })});
     ev.target.reset();
     await loadAll();
-  } catch (err) { alert("Erreur : " + err.message); }
+  } catch (err) { alert(t("Erreur : {msg}", { msg: err.message })); }
 });
 
 /* ---------- Liaisons libellé → catégorie (Réglages) ---------- */
@@ -1243,7 +1252,7 @@ $("#labelcat-form").addEventListener("submit", async (ev) => {
     state.labelCategories = res.mapping;
     ev.target.reset();
     renderSettings();
-  } catch (err) { alert("Erreur : " + err.message); }
+  } catch (err) { alert(t("Erreur : {msg}", { msg: err.message })); }
 });
 
 $("#lc-autofill").addEventListener("click", async () => {
@@ -1266,12 +1275,12 @@ $("#lc-autofill").addEventListener("click", async () => {
       next[label] = catId;
       added += 1;
     }
-    if (!added) { alert("Rien à ajouter : toutes les liaisons possibles existent déjà."); return; }
+    if (!added) { alert(t("Rien à ajouter : toutes les liaisons possibles existent déjà.")); return; }
     const res = await api("/label-categories", { method: "PUT", body: JSON.stringify({ mapping: next }) });
     state.labelCategories = res.mapping;
     renderSettings();
-    alert(`✨ ${added} liaison(s) ajoutée(s) depuis l'historique`);
-  } catch (err) { alert("Erreur : " + err.message); }
+    alert(tn(added, "✨ {n} liaison ajoutée depuis l'historique", "✨ {n} liaisons ajoutées depuis l'historique"));
+  } catch (err) { alert(t("Erreur : {msg}", { msg: err.message })); }
 });
 
 /* ---------- Sauvegarde (export / import) ---------- */
@@ -1308,7 +1317,7 @@ async function saveTextFile(filename, text, mime = "application/json") {
 
 $("#backup-export").addEventListener("click", async () => {
   const st = $("#backup-status");
-  st.textContent = "Export en cours…";
+  st.textContent = t("Export en cours…");
   try {
     const res = await fetch("/api/export");
     if (!res.ok) throw new Error(res.statusText);
@@ -1317,22 +1326,22 @@ $("#backup-export").addEventListener("click", async () => {
     const day = new Date().toISOString().slice(0, 10);
     const saved = await saveTextFile(`sumptus-backup-${day}.json`, text);
     st.textContent = saved
-      ? `✅ Sauvegarde exportée (${n} dépense(s)) : ${saved}`
-      : "Export annulé.";
-  } catch (err) { st.textContent = "Erreur : " + err.message; }
+      ? tn(n, "✅ Sauvegarde exportée ({n} dépense) : {file}", "✅ Sauvegarde exportée ({n} dépenses) : {file}", { file: saved })
+      : t("Export annulé.");
+  } catch (err) { st.textContent = t("Erreur : {msg}", { msg: err.message }); }
 });
 
 $("#backup-csv").addEventListener("click", async () => {
   const st = $("#backup-status");
-  st.textContent = "Export en cours…";
+  st.textContent = t("Export en cours…");
   try {
-    const res = await fetch("/api/export/csv");
+    const res = await fetch("/api/export/csv?lang=" + lang);
     if (!res.ok) throw new Error(res.statusText);
     const text = await res.text();
     const day = new Date().toISOString().slice(0, 10);
-    const saved = await saveTextFile(`sumptus-depenses-${day}.csv`, text, "text/csv");
-    st.textContent = saved ? `✅ CSV exporté : ${saved}` : "Export annulé.";
-  } catch (err) { st.textContent = "Erreur : " + err.message; }
+    const saved = await saveTextFile(`${t("sumptus-depenses")}-${day}.csv`, text, "text/csv");
+    st.textContent = saved ? t("✅ CSV exporté : {file}", { file: saved }) : t("Export annulé.");
+  } catch (err) { st.textContent = t("Erreur : {msg}", { msg: err.message }); }
 });
 
 $("#backup-import-btn").addEventListener("click", () => $("#backup-import").click());
@@ -1345,12 +1354,14 @@ $("#backup-import").addEventListener("change", async (ev) => {
     const text = await file.text();
     const data = JSON.parse(text);
     const n = Array.isArray(data.expenses) ? data.expenses.length : "?";
-    if (!confirm(`Importer cette sauvegarde ?\n\n${n} dépense(s) seront restaurées et TOUTES les données actuelles seront remplacées. Cette action est irréversible.`)) return;
-    st.textContent = "Import en cours…";
+    if (!confirm(t("Importer cette sauvegarde ?") + "\n\n" + t("Dépenses à restaurer : {n}. TOUTES les données actuelles seront remplacées. Cette action est irréversible.", { n }))) return;
+    st.textContent = t("Import en cours…");
     const res = await api("/import", { method: "POST", body: text });
-    st.textContent = `✅ Sauvegarde restaurée : ${res.members} membre(s), ${res.expenses} dépense(s).`;
+    st.textContent = t("✅ Sauvegarde restaurée : {members}, {expenses}.", {
+      members: tn(res.members, "{n} membre", "{n} membres"), expenses: tn(res.expenses, "{n} dépense", "{n} dépenses"),
+    });
     await loadAll();
-  } catch (err) { st.textContent = "Erreur : " + err.message; }
+  } catch (err) { st.textContent = t("Erreur : {msg}", { msg: err.message }); }
 });
 
 /* ---------- Détails : toggle Par année / Par mois + filtre libellés ---------- */
@@ -1423,7 +1434,7 @@ function suggestLabels(query) {
     if (idx !== -1) hit.push({ l, idx });
   }
   hit.sort((a, b) => (a.idx === 0 ? 0 : 1) - (b.idx === 0 ? 0 : 1) ||
-    (b.l.count - a.l.count) || a.l.label.localeCompare(b.l.label, "fr"));
+    (b.l.count - a.l.count) || a.l.label.localeCompare(b.l.label, lang));
   return hit.map((x) => x.l);
 }
 
@@ -1532,7 +1543,7 @@ async function seedDefaults() {
       ["Santé", "💊", "#20bf6b"], ["Animaux", "🐾", "#fd9644"],
     ];
     for (const [name, icon, color] of defaults) {
-      try { await api("/categories", { method: "POST", body: JSON.stringify({ name, icon, color }) }); } catch (e) {}
+      try { await api("/categories", { method: "POST", body: JSON.stringify({ name: t(name), icon, color }) }); } catch (e) {}
     }
   }
 }
@@ -1550,6 +1561,6 @@ $("#budget-next").addEventListener("click", () => moveBudgetMonth(1));
   $("#exp-split").value = state.settings?.default_split_mode || "equal";
   renderSplitInputs();
 })().catch((e) => {
-  $("#footer-status").textContent = "Erreur : " + e.message;
+  $("#footer-status").textContent = t("Erreur : {msg}", { msg: e.message });
   console.error(e);
 });

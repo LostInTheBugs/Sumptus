@@ -32,11 +32,11 @@ function renderAuth(a) {
   $("#password-panel").classList.toggle("hidden", !a.supported);
   $("#logout-btn").classList.toggle("hidden", !a.enabled);
   $("#password-state").textContent = a.enabled
-    ? "🔒 Un mot de passe est demandé pour ouvrir Sumptus."
-    : "🔓 Toute personne qui atteint cette page peut voir et modifier les dépenses.";
+    ? t("🔒 Un mot de passe est demandé pour ouvrir Sumptus.")
+    : t("🔓 Toute personne qui atteint cette page peut voir et modifier les dépenses.");
   $("#password-current-row").classList.toggle("hidden", !a.enabled);
   $("#password-current").required = a.enabled;
-  $("#password-save").textContent = a.enabled ? "Changer le mot de passe" : "Activer le mot de passe";
+  $("#password-save").textContent = a.enabled ? t("Changer le mot de passe") : t("Activer le mot de passe");
   $("#password-remove").classList.toggle("hidden", !a.enabled);
 }
 
@@ -57,21 +57,21 @@ async function savePassword(next, done) {
 $("#password-form").addEventListener("submit", (ev) => {
   ev.preventDefault();
   if ($("#password-new").value !== $("#password-repeat").value) {
-    $("#password-status").textContent = "❌ Les deux mots de passe sont différents.";
+    $("#password-status").textContent = t("❌ Les deux mots de passe sont différents.");
     return;
   }
   savePassword($("#password-new").value, authInfo.enabled
-    ? "Mot de passe changé. Les autres appareils devront se reconnecter."
-    : "Mot de passe activé. Il sera demandé sur les autres appareils.");
+    ? t("Mot de passe changé. Les autres appareils devront se reconnecter.")
+    : t("Mot de passe activé. Il sera demandé sur les autres appareils."));
 });
 
 $("#password-remove").addEventListener("click", () => {
   if (!$("#password-current").value) {
-    $("#password-status").textContent = "Saisissez le mot de passe actuel pour le retirer.";
+    $("#password-status").textContent = t("Saisissez le mot de passe actuel pour le retirer.");
     $("#password-current").focus();
     return;
   }
-  savePassword("", "Mot de passe retiré.");
+  savePassword("", t("Mot de passe retiré."));
 });
 
 $("#logout-btn").addEventListener("click", async () => {
