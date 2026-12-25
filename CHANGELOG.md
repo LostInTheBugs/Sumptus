@@ -2,6 +2,19 @@
 
 All notable changes to Sumptus are documented in this file.
 
+## [2026.12.005] — 2026-12-25
+
+### Added
+
+- **English interface**, next to French. Sumptus follows the language of the
+  browser, and Settings → "Langue" / "Language" changes it for one device.
+  Amounts, dates, error messages and the CSV export follow it too. Your own
+  categories and labels are never translated.
+
+### Changed
+
+- Every chart now writes its amounts in the same way (`1 234,50 €`).
+
 ## [2026.12.004] — 2026-12-23
 
 ### Added

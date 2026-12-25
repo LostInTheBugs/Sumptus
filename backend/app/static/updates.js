@@ -35,21 +35,21 @@ function updateDownload(u) {
   if (u.mode === "desktop") {
     const file = /Mac/i.test(navigator.platform) ? "Sumptus-macOS.zip" : "Sumptus-Windows.zip";
     if (u.latest.assets.includes(file)) {
-      return { text: "⬇️ Télécharger", url: u.latest.url.replace("/tag/", "/download/") + "/" + file };
+      return { text: t("⬇️ Télécharger"), url: u.latest.url.replace("/tag/", "/download/") + "/" + file };
     }
   }
-  return { text: "Voir sur GitHub", url: u.latest.url };
+  return { text: t("Voir sur GitHub"), url: u.latest.url };
 }
 
 function updateJobText(u) {
   const job = u.job;
-  if (job && job.state === "requested") return "⏳ Mise à jour demandée, elle démarre dans la minute.";
-  if (job && job.state === "running") return "⏳ Installation en cours, la page se rechargera toute seule.";
+  if (job && job.state === "requested") return t("⏳ Mise à jour demandée, elle démarre dans la minute.");
+  if (job && job.state === "running") return t("⏳ Installation en cours, la page se rechargera toute seule.");
   if (job && job.state === "failed" && u.latest && job.tag === u.latest.tag) {
-    return `❌ La dernière tentative a échoué : ${job.message}`;
+    return t("❌ La dernière tentative a échoué : {msg}", { msg: tServer(job.message) });
   }
   if (u.mode === "desktop") {
-    return "Téléchargez la nouvelle version, fermez Sumptus, puis placez votre dossier « data » à côté de la nouvelle application.";
+    return t("Téléchargez la nouvelle version, fermez Sumptus, puis placez votre dossier « data » à côté de la nouvelle application.");
   }
   return "";
 }
@@ -60,20 +60,20 @@ function renderUpdate(u) {
   $("#update-badge").classList.toggle("hidden", !u.allowed || !u.available);
   if (!u.allowed) return;
 
-  $("#update-installed").textContent = "Version installée : " + u.installed;
+  $("#update-installed").textContent = t("Version installée : {version}", { version: u.installed });
   const when = u.checked_at
-    ? new Date(u.checked_at * 1000).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : null;
-  let text = "Aucune vérification pour l'instant.";
-  if (u.error) text = "⚠️ " + u.error;
-  else if (u.available) text = `⬆️ La version ${u.latest.tag} est disponible.`;
-  else if (when) text = "✅ Sumptus est à jour.";
-  $("#update-state").textContent = text + (when ? ` Dernière vérification : ${when}.` : "");
+    ? new Date(u.checked_at * 1000).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" }) : null;
+  let text = t("Aucune vérification pour l'instant.");
+  if (u.error) text = "⚠️ " + tServer(u.error);
+  else if (u.available) text = t("⬆️ La version {version} est disponible.", { version: u.latest.tag });
+  else if (when) text = t("✅ Sumptus est à jour.");
+  $("#update-state").textContent = text + (when ? " " + t("Dernière vérification : {when}.", { when }) : "");
 
   const conf = u.settings;
   const select = $("#update-interval");
   const value = String(conf.interval_seconds);
   if (![...select.options].some((o) => o.value === value)) {
-    select.add(new Option(`Toutes les ${Math.round(conf.interval_seconds / 60)} minutes`, value));
+    select.add(new Option(t("Toutes les {n} minutes", { n: Math.round(conf.interval_seconds / 60) }), value));
   }
   select.value = value;
   select.disabled = !conf.check_enabled;
@@ -82,14 +82,14 @@ function renderUpdate(u) {
   $("#update-auto").disabled = !conf.check_enabled || (!u.can_install && !conf.auto_update);
   $("#update-auto-row").classList.toggle("hidden", u.mode !== "docker");
   $("#update-hint").textContent = u.mode === "docker" && !u.can_install && !updateBusy(u)
-    ? "Pour installer depuis cette page, activez scripts/update.sh sur le serveur (voir le README)." : "";
+    ? t("Pour installer depuis cette page, activez scripts/update.sh sur le serveur (voir le README).") : "";
   $("#update-show").classList.toggle("hidden", !u.available);
 
   if (u.available) {
     const link = updateDownload(u);
     $("#update-title").textContent = `⬆️ Sumptus ${u.latest.tag}`;
-    $("#update-versions").textContent = `Tout ce qui change depuis la version ${u.installed} :`;
-    $("#update-changelog").innerHTML = renderChangelog(u.changelog) || "<p>Aucune note de version.</p>";
+    $("#update-versions").textContent = t("Tout ce qui change depuis la version {version} :", { version: u.installed });
+    $("#update-changelog").innerHTML = renderChangelog(u.changelog) || `<p>${t("Aucune note de version.")}</p>`;
     $("#update-link").textContent = link.text;
     $("#update-link").href = link.url;
     $("#update-install").classList.toggle("hidden", !u.can_install && !updateBusy(u));
@@ -132,7 +132,7 @@ async function saveUpdateSettings() {
 $("#update-check-now").addEventListener("click", async () => {
   const btn = $("#update-check-now");
   btn.disabled = true;
-  $("#update-state").textContent = "Vérification en cours…";
+  $("#update-state").textContent = t("Vérification en cours…");
   try {
     renderUpdate(await api("/update/check", { method: "POST" }));
   } catch (e) {

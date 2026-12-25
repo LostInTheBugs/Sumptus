@@ -22,6 +22,7 @@ of expenses) is hosted for review:
 - **Expenses** — date, label, description, amount, category, paid by, paid-from account
 - **Recurring expenses** — weekly, monthly, quarterly or yearly; created on their due date, can be paused
 - **Monthly budgets** — optional, per category, followed on the dashboard month by month
+- **French and English** — follows the browser language, can be changed for each device in Settings
 - **Label combobox** — browse or type-to-filter your own label history (accent-insensitive),
   and label → category links that preselect the category as you type
 - **Splitting** — equal split, custom percentage default, or a custom amount per member (validated)
@@ -74,7 +75,7 @@ docker compose up -d --build
 
 ## Household password
 
-Off by default. Set one in **Réglages → Mot de passe**, and Sumptus asks for it
+Off by default. Set one in **Settings → Password**, and Sumptus asks for it
 on every device, then remembers the device for 30 days. Changing it signs the
 other devices out.
 
@@ -96,7 +97,7 @@ computer), nor does the public demo (`PASSWORD_PROTECTION=0`).
 
 Sumptus asks GitHub every hour whether a new release exists and shows a badge
 when there is one. Nothing about your household is sent. The schedule, and the
-check itself, can be changed in **Réglages → Mises à jour**.
+check itself, can be changed in **Settings → Updates**.
 
 On Docker, installing from the page needs a small script on the host, because
 the container has no access to Docker. Add it once to **root's** crontab:

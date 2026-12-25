@@ -48,19 +48,19 @@ time to time. Restore = put the folder back in place.
 
 BACKUP (inside the application)
 -------------------------------
-⚙️ Réglages → « 💾 Sauvegarde » (the interface is in French):
-   - « Exporter la sauvegarde (JSON) »: saves a file containing ALL your
+⚙️ Settings → « 💾 Backup »:
+   - « Export backup (JSON) »: saves a file containing ALL your
      data — keep it somewhere safe;
-   - « Importer une sauvegarde… »: restores an exported file (warning: it
+   - « Import a backup… »: restores an exported file (warning: it
      replaces all current data);
-   - « Export CSV des dépenses »: a table you can open in Excel or
+   - « Export expenses as CSV »: a table you can open in Excel or
      LibreOffice.
 
 PRIVACY
 -------
 Your data never leaves your computer. The only Internet connection: every
 hour, the application asks GitHub whether a new version exists. To turn it
-off: ⚙️ Réglages → « 🔄 Mises à jour ».
+off: ⚙️ Settings → « 🔄 Updates ».
 
 CLOSING
 -------
